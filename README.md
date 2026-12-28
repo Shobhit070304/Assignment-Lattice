@@ -96,14 +96,22 @@ Import `backend/database/schema.sql` directly into MySQL:
 mysql -u root -p < backend/database/schema.sql
 ```
 
-Or configure `backend/.env` first and run the Node migration script:
+Or configure `backend/.env` first and run the Node migration + seed scripts:
 
 ```bash
 cd backend
 cp .env.example .env
 # Edit backend/.env with your MySQL credentials, JWT_SECRET, and RESEND_API_KEY
 npm run migrate
+npm run seed
 ```
+
+### Seeded Demo Doctors
+
+`schema.sql` and `npm run seed` include 3 dummy doctors (password: `Doctor@123`):
+- `ananya.rao@carepin.clinic` — **Cardiology**
+- `vikram.mehta@carepin.clinic` — **Dermatology**
+- `meera.iyer@carepin.clinic` — **Pediatrics**
 
 ### 2. Run the Backend Server
 

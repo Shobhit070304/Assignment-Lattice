@@ -84,3 +84,18 @@ CREATE TABLE IF NOT EXISTS doctor_notes (
   CONSTRAINT fk_note_doctor FOREIGN KEY (doctor_id) REFERENCES users(id) ON DELETE CASCADE,
   KEY idx_notes_appointment (appointment_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Seed 3 demo doctors (default password: Doctor@123)
+INSERT IGNORE INTO users (name, email, password_hash, role) VALUES
+  ('Dr. Ananya Rao', 'ananya.rao@carepin.clinic', '$2a$10$Lj/fVHZhkprOIjzdtj/CqOKw9ljUgn4kWKGnY2.nKMhLGySSYaZRC', 'DOCTOR'),
+  ('Dr. Vikram Mehta', 'vikram.mehta@carepin.clinic', '$2a$10$Lj/fVHZhkprOIjzdtj/CqOKw9ljUgn4kWKGnY2.nKMhLGySSYaZRC', 'DOCTOR'),
+  ('Dr. Meera Iyer', 'meera.iyer@carepin.clinic', '$2a$10$Lj/fVHZhkprOIjzdtj/CqOKw9ljUgn4kWKGnY2.nKMhLGySSYaZRC', 'DOCTOR');
+
+INSERT IGNORE INTO doctor_profiles (user_id, specialization)
+SELECT id, 'Cardiology' FROM users WHERE email = 'ananya.rao@carepin.clinic';
+
+INSERT IGNORE INTO doctor_profiles (user_id, specialization)
+SELECT id, 'Dermatology' FROM users WHERE email = 'vikram.mehta@carepin.clinic';
+
+INSERT IGNORE INTO doctor_profiles (user_id, specialization)
+SELECT id, 'Pediatrics' FROM users WHERE email = 'meera.iyer@carepin.clinic';
