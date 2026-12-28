@@ -5,14 +5,17 @@ frontend/node_modules/
 
 # Environment variables
 .env
-backend/.env
-frontend/.env
-frontend/.env.local
+.env.*
+!.env.example
+!backend/.env.example
+!frontend/.env.example
 
 # Build & logs
 frontend/dist/
+dist/
 *.log
 npm-debug.log*
+coverage/
 
 # Uploaded medical reports (keep folder via .gitkeep)
 backend/uploads/*
@@ -22,3 +25,4 @@ backend/uploads/*
 .DS_Store
 Thumbs.db
 .vscode/
+.idea/
