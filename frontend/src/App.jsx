@@ -5,6 +5,7 @@ import { Navbar } from './components/Navbar';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ToastBanner } from './components/ui/Toast';
 import { LandingPage } from './pages/LandingPage';
+import { DoctorsPage } from './pages/DoctorsPage';
 import { AuthPage } from './pages/AuthPage';
 import { PatientDashboard } from './pages/PatientDashboard';
 import { DoctorDashboard } from './pages/DoctorDashboard';
@@ -35,6 +36,7 @@ export default function App() {
           <main className="flex-1">
             <Routes>
               <Route path="/" element={<LandingPage />} />
+              <Route path="/doctors" element={<DoctorsPage notify={notify} />} />
               <Route path="/auth" element={<AuthPage notify={notify} />} />
               <Route
                 path="/dashboard"
@@ -48,8 +50,8 @@ export default function App() {
             </Routes>
           </main>
           <footer className="border-t-2 border-[#1A1A1A] bg-[#FFF6E8] py-6 mt-12">
-            <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-bold text-[#4A4A4A]">
-              <span>CarePin Clinic Management • Node.js + Express + MySQL + Tailwind</span>
+            <div className="max-w-5xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs font-bold text-[#4A4A4A]">
+              <span>CarePin Clinic Management</span>
               <span>Consent-first medical workflow</span>
             </div>
           </footer>

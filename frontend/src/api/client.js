@@ -76,6 +76,10 @@ export const api = {
     const query = patientId ? `?patientId=${encodeURIComponent(patientId)}` : '';
     return request(`/reports${query}`);
   },
+  fetchReportBlob: async (id) => {
+    const res = await request(`/reports/${id}/download`, { rawResponse: true });
+    return res.blob();
+  },
   downloadReport: async (id, filename) => {
     const res = await request(`/reports/${id}/download`, { rawResponse: true });
     const blob = await res.blob();

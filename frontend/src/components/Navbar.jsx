@@ -1,16 +1,16 @@
-import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
-import { LogOut, Stethoscope, User } from 'lucide-react';
+import React, { useState } from 'react';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { LogOut, Menu, Stethoscope, User, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { Button } from './ui/Button';
 import { Badge } from './ui/Badge';
 
 export function CarePinLogo() {
   return (
-    <Link to="/" className="inline-flex items-center gap-2.5 group">
+    <Link to="/" className="inline-flex items-center gap-2.5 group shrink-0">
       <svg
         viewBox="0 0 120 140"
-        className="w-9 h-10 transition-transform duration-200 group-hover:-rotate-6"
+        className="w-8 h-9 transition-transform duration-200 group-hover:-rotate-6"
         fill="none"
         aria-hidden="true"
       >
@@ -39,40 +39,46 @@ export function CarePinLogo() {
 export function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   function handleLogout() {
     logout();
+    setMobileOpen(false);
     navigate('/');
   }
 
+  const navLinkClass = ({ isActive }) =>
+    `text-sm font-bold transition-colors ${
+      isActive ? 'text-[#0D9488]' : 'text-[#4A4A4A] hover:text-[#1A1A1A]'
+    }`;
+
   return (
     <header className="sticky top-0 z-40 bg-[#FFFBF2]/95 backdrop-blur-sm border-b-2 border-[#1A1A1A]">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-18 flex items-center justify-between gap-4">
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
         <CarePinLogo />
 
-        <nav className="hidden md:flex items-center gap-6 text-sm font-bold text-[#4A4A4A]">
-          <a href="/#how-it-works" className="hover:text-[#1A1A1A] transition-colors">
-            How it works
-          </a>
-          <a href="/#doctors" className="hover:text-[#1A1A1A] transition-colors">
-            Find Doctors
-          </a>
-          <a
-            href={`${(import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/api$/, '')}/api-docs`}
-            target="_blank"
-            rel="noreferrer"
-            className="hover:text-[#1A1A1A] transition-colors"
-          >
-            API Docs ↗
-          </a>
+        {/* Desktop Nav */}
+        <nav className="hidden md:flex items-center gap-7">
+          <NavLink to="/" end className={navLinkClass}>
+            Home
+          </NavLink>
+          <NavLink to="/doctors" className={navLinkClass}>
+            Doctors
+          </NavLink>
+          {user && (
+            <NavLink to="/dashboard" className={navLinkClass}>
+              Dashboard
+            </NavLink>
+          )}
         </nav>
 
-        <div className="flex items-center gap-3">
+        {/* Desktop Auth Actions */}
+        <div className="hidden md:flex items-center gap-3">
           {user ? (
             <>
               <Link
                 to="/dashboard"
-                className="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border-2 border-[#1A1A1A] text-xs font-extrabold"
+                className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white border-[1.5px] border-[#1A1A1A] text-xs font-extrabold"
               >
                 {user.role === 'DOCTOR' ? (
                   <Stethoscope className="w-3.5 h-3.5 text-[#0D9488]" />
@@ -84,9 +90,6 @@ export function Navbar() {
                   {user.role}
                 </Badge>
               </Link>
-              <Button variant="secondary" size="sm" onClick={() => navigate('/dashboard')}>
-                Dashboard
-              </Button>
               <Button variant="ghost" size="sm" onClick={handleLogout} title="Sign out">
                 <LogOut className="w-4 h-4" />
               </Button>
@@ -106,7 +109,70 @@ export function Navbar() {
             </>
           )}
         </div>
+
+        {/* Mobile Hamburger */}
+        <button
+          type="button"
+          onClick={() => setMobileOpen((prev) => !prev)}
+          className="md:hidden p-2 rounded-xl border-[1.5px] border-[#1A1A1A] bg-white cursor-pointer"
+          aria-label="Toggle navigation menu"
+        >
+          {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        </button>
       </div>
+
+      {/* Mobile Menu Drawer */}
+      {mobileOpen && (
+        <div className="md:hidden border-t-[1.5px] border-[#1A1A1A] bg-[#FFF6E8] px-4 py-4 space-y-3">
+          <div className="flex flex-col gap-2">
+            <NavLink to="/" end className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              Home
+            </NavLink>
+            <NavLink to="/doctors" className={navLinkClass} onClick={() => setMobileOpen(false)}>
+              Doctors
+            </NavLink>
+            {user && (
+              <NavLink
+                to="/dashboard"
+                className={navLinkClass}
+                onClick={() => setMobileOpen(false)}
+              >
+                Dashboard
+              </NavLink>
+            )}
+          </div>
+
+          <div className="pt-3 border-t border-[#1A1A1A]/15 flex items-center justify-between gap-2">
+            {user ? (
+              <>
+                <span className="text-xs font-extrabold text-[#1A1A1A]">
+                  {user.name} ({user.role})
+                </span>
+                <Button variant="secondary" size="sm" onClick={handleLogout}>
+                  <LogOut className="w-4 h-4" /> Sign out
+                </Button>
+              </>
+            ) : (
+              <div className="flex gap-2 w-full">
+                <Link to="/auth?mode=login" className="flex-1" onClick={() => setMobileOpen(false)}>
+                  <Button variant="secondary" size="sm" className="w-full">
+                    Log in
+                  </Button>
+                </Link>
+                <Link
+                  to="/auth?mode=register"
+                  className="flex-1"
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <Button variant="primary" size="sm" className="w-full">
+                    Get Started
+                  </Button>
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </header>
   );
 }

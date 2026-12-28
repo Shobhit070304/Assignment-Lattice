@@ -20,6 +20,7 @@ export function AuthPage({ notify }) {
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [bloodGroup, setBloodGroup] = useState('');
   const [allergies, setAllergies] = useState('');
+  const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   const { user, setSession } = useAuth();
@@ -33,38 +34,70 @@ export function AuthPage({ notify }) {
 
   useEffect(() => {
     setMode(searchParams.get('mode') === 'register' ? 'register' : 'login');
+    setErrors({});
   }, [searchParams]);
 
   function switchMode(nextMode) {
     setMode(nextMode);
+    setErrors({});
     setSearchParams({ mode: nextMode });
+  }
+
+  function validateForm() {
+    const nextErrors = {};
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = 'Please enter a valid email address.';
+    }
+    if (password.length < 6) {
+      nextErrors.password = 'Password must be at least 6 characters.';
+    }
+
+    if (mode === 'register') {
+      if (name.trim().length < 2) {
+        nextErrors.name = 'Full name must be at least 2 characters.';
+      }
+      if (role === 'DOCTOR' && specialization.trim().length < 2) {
+        nextErrors.specialization = 'Specialization is required for doctors.';
+      }
+      if (role === 'PATIENT' && dateOfBirth) {
+        const parsed = new Date(dateOfBirth);
+        if (Number.isNaN(parsed.getTime()) || parsed > new Date()) {
+          nextErrors.dateOfBirth = 'Date of birth must be in the past.';
+        }
+      }
+    }
+
+    setErrors(nextErrors);
+    return Object.keys(nextErrors).length === 0;
   }
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (!validateForm()) return;
+
     setSubmitting(true);
     try {
       if (mode === 'login') {
-        const res = await api.login({ email, password });
+        const res = await api.login({ email: email.trim(), password });
         setSession(res.token, res.user);
         notify(`Welcome back, ${res.user.name}!`);
       } else {
         const payload = {
-          name,
-          email,
+          name: name.trim(),
+          email: email.trim(),
           password,
           role,
           ...(role === 'DOCTOR'
-            ? { specialization }
+            ? { specialization: specialization.trim() }
             : {
                 dateOfBirth: dateOfBirth || undefined,
                 bloodGroup: bloodGroup || undefined,
-                allergies: allergies || undefined,
+                allergies: allergies.trim() || undefined,
               }),
         };
         const res = await api.register(payload);
         setSession(res.token, res.user);
-        notify('Account created! Onboarding email triggered.');
+        notify('Account created! Onboarding email sent.');
       }
       navigate('/dashboard');
     } catch (err) {
@@ -77,7 +110,7 @@ export function AuthPage({ notify }) {
   return (
     <div className="max-w-lg mx-auto px-4 py-12">
       <Card elevated className="p-6 sm:p-8 bg-white">
-        <div className="flex gap-2 p-1.5 bg-[#FFF6E8] border-2 border-[#1A1A1A] rounded-2xl mb-6">
+        <div className="flex gap-2 p-1.5 bg-[#FFF6E8] border-[1.5px] border-[#1A1A1A] rounded-2xl mb-6">
           <button
             type="button"
             onClick={() => switchMode('login')}
@@ -104,10 +137,10 @@ export function AuthPage({ notify }) {
         <p className="text-sm text-[#4A4A4A] mt-1 mb-6">
           {mode === 'login'
             ? 'Access your appointments, health profile, and consultation notes.'
-            : 'Join as a Patient or Doctor. We will send an onboarding email via Resend.'}
+            : 'Join as a Patient or Doctor. We send an onboarding email via Resend.'}
         </p>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
           {mode === 'register' && (
             <>
               <div>
@@ -115,8 +148,11 @@ export function AuthPage({ notify }) {
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     type="button"
-                    onClick={() => setRole('PATIENT')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-[#1A1A1A] font-bold text-sm cursor-pointer transition-all ${
+                    onClick={() => {
+                      setRole('PATIENT');
+                      setErrors({});
+                    }}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-[1.5px] border-[#1A1A1A] font-bold text-sm cursor-pointer transition-all ${
                       role === 'PATIENT'
                         ? 'bg-[#FFC531] shadow-[3px_3px_0_#1A1A1A]'
                         : 'bg-[#FFFBF2] hover:bg-[#FFF6E8]'
@@ -126,8 +162,11 @@ export function AuthPage({ notify }) {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setRole('DOCTOR')}
-                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-2 border-[#1A1A1A] font-bold text-sm cursor-pointer transition-all ${
+                    onClick={() => {
+                      setRole('DOCTOR');
+                      setErrors({});
+                    }}
+                    className={`flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl border-[1.5px] border-[#1A1A1A] font-bold text-sm cursor-pointer transition-all ${
                       role === 'DOCTOR'
                         ? 'bg-[#CCFBF1] shadow-[3px_3px_0_#1A1A1A]'
                         : 'bg-[#FFFBF2] hover:bg-[#FFF6E8]'
@@ -141,10 +180,13 @@ export function AuthPage({ notify }) {
               <Input
                 label="Full Name"
                 type="text"
-                required
                 placeholder={role === 'DOCTOR' ? 'Dr. Ananya Rao' : 'Rohan Verma'}
                 value={name}
-                onChange={(e) => setName(e.target.value)}
+                error={errors.name}
+                onChange={(e) => {
+                  setName(e.target.value);
+                  setErrors((prev) => ({ ...prev, name: undefined }));
+                }}
               />
             </>
           )}
@@ -152,44 +194,57 @@ export function AuthPage({ notify }) {
           <Input
             label="Email Address"
             type="email"
-            required
             placeholder="you@example.com"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            error={errors.email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setErrors((prev) => ({ ...prev, email: undefined }));
+            }}
           />
 
           <Input
             label="Password"
             type="password"
-            required
-            minLength={6}
             placeholder="Minimum 6 characters"
             value={password}
-            onChange={(e) => setPassword(e.target.value)}
+            error={errors.password}
+            onChange={(e) => {
+              setPassword(e.target.value);
+              setErrors((prev) => ({ ...prev, password: undefined }));
+            }}
           />
 
           {mode === 'register' && role === 'DOCTOR' && (
             <Input
               label="Specialization"
               type="text"
-              required
               placeholder="e.g. Cardiology, Dermatology, Pediatrics"
               value={specialization}
-              onChange={(e) => setSpecialization(e.target.value)}
+              error={errors.specialization}
+              onChange={(e) => {
+                setSpecialization(e.target.value);
+                setErrors((prev) => ({ ...prev, specialization: undefined }));
+              }}
             />
           )}
 
           {mode === 'register' && role === 'PATIENT' && (
-            <div className="p-4 bg-[#FFF6E8] border-2 border-[#1A1A1A] rounded-2xl space-y-3">
+            <div className="p-4 bg-[#FFF6E8] border-[1.5px] border-[#1A1A1A] rounded-2xl space-y-3">
               <p className="text-xs font-extrabold text-[#4A4A4A] uppercase">
                 Optional Health Profile
               </p>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <Input
                   label="Date of Birth"
                   type="date"
+                  max={new Date().toISOString().slice(0, 10)}
                   value={dateOfBirth}
-                  onChange={(e) => setDateOfBirth(e.target.value)}
+                  error={errors.dateOfBirth}
+                  onChange={(e) => {
+                    setDateOfBirth(e.target.value);
+                    setErrors((prev) => ({ ...prev, dateOfBirth: undefined }));
+                  }}
                 />
                 <Select
                   label="Blood Group"

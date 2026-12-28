@@ -3,6 +3,7 @@ import {
   Check,
   CheckCheck,
   Download,
+  Eye,
   FileText,
   Lock,
   MessageSquarePlus,
@@ -17,6 +18,7 @@ import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Textarea } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
+import { ReportPreviewModal } from '../components/ReportPreviewModal';
 
 const STATUS_TABS = ['ALL', 'REQUESTED', 'ACCEPTED', 'COMPLETED', 'REJECTED'];
 
@@ -32,6 +34,7 @@ export function DoctorDashboard({ notify }) {
     reports: [],
     loading: false,
   });
+  const [previewReport, setPreviewReport] = useState(null);
 
   const [notesModal, setNotesModal] = useState({
     open: false,
@@ -39,6 +42,7 @@ export function DoctorDashboard({ notify }) {
     notes: [],
   });
   const [newNote, setNewNote] = useState('');
+  const [noteError, setNoteError] = useState('');
   const [savingNote, setSavingNote] = useState(false);
 
   async function loadAppointments() {
@@ -96,6 +100,7 @@ export function DoctorDashboard({ notify }) {
       const res = await api.getAppointmentNotes(appt.id);
       setNotesModal({ open: true, appointment: appt, notes: res.notes || [] });
       setNewNote('');
+      setNoteError('');
     } catch (err) {
       notify(err.message, 'error');
     }
@@ -103,10 +108,20 @@ export function DoctorDashboard({ notify }) {
 
   async function handleAddNote(e) {
     e.preventDefault();
-    if (!newNote.trim() || !notesModal.appointment) return;
+    const clean = newNote.trim();
+    if (clean.length < 2) {
+      setNoteError('Please enter at least 2 characters.');
+      return;
+    }
+    if (clean.length > 2000) {
+      setNoteError('Note must be 2000 characters or fewer.');
+      return;
+    }
+    if (!notesModal.appointment) return;
+
     setSavingNote(true);
     try {
-      const res = await api.addDoctorNote(notesModal.appointment.id, newNote.trim());
+      const res = await api.addDoctorNote(notesModal.appointment.id, clean);
       setNotesModal((prev) => ({
         ...prev,
         notes: [...prev.notes, res.note],
@@ -123,6 +138,7 @@ export function DoctorDashboard({ notify }) {
         )
       );
       setNewNote('');
+      setNoteError('');
       notify('Consultation note added.');
     } catch (err) {
       notify(err.message, 'error');
@@ -162,37 +178,40 @@ export function DoctorDashboard({ notify }) {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8">
-      {/* Clean Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D9488]">
-            Doctor Portal {user?.specialization ? `· ${user.specialization}` : ''}
-          </p>
-          <h1 className="font-display text-3xl font-extrabold text-[#1A1A1A] mt-1">
-            {user?.name}
-          </h1>
-          <p className="text-sm text-[#4A4A4A] mt-1">
-            {requestedCount} pending · {acceptedCount} active · {completedCount} completed
-          </p>
-        </div>
+      {/* Doctor Header */}
+      <Card elevated className="p-6 sm:p-8 bg-[#FFF6E8]">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone="DOCTOR">DOCTOR PORTAL</Badge>
+              {user?.specialization && <Badge tone="NEUTRAL">{user.specialization}</Badge>}
+            </div>
+            <h1 className="font-display text-3xl font-extrabold text-[#1A1A1A] mt-2">
+              {user?.name}
+            </h1>
+            <p className="text-sm text-[#4A4A4A] mt-1">
+              {requestedCount} pending · {acceptedCount} active · {completedCount} completed
+            </p>
+          </div>
 
-        <div className="flex flex-wrap gap-1.5">
-          {STATUS_TABS.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setStatusFilter(tab)}
-              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
-                statusFilter === tab
-                  ? 'bg-[#1A1A1A] text-white'
-                  : 'bg-[#FFF6E8] text-[#4A4A4A] hover:text-[#1A1A1A]'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+          <div className="flex flex-wrap gap-1.5">
+            {STATUS_TABS.map((tab) => (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setStatusFilter(tab)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors border border-[#1A1A1A]/20 ${
+                  statusFilter === tab
+                    ? 'bg-[#1A1A1A] text-white'
+                    : 'bg-white text-[#4A4A4A] hover:text-[#1A1A1A]'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      </Card>
 
       {/* Appointment Queue */}
       <Card className="p-6 sm:p-8">
@@ -345,7 +364,7 @@ export function DoctorDashboard({ notify }) {
                   {patientModal.reports.map((report) => (
                     <div
                       key={report.id}
-                      className="py-3 flex items-center justify-between gap-3"
+                      className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <p className="font-bold text-sm truncate">{report.title}</p>
@@ -353,13 +372,22 @@ export function DoctorDashboard({ notify }) {
                           {report.originalFilename} · {(report.fileSize / 1024).toFixed(0)} KB
                         </p>
                       </div>
-                      <Button
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => api.downloadReport(report.id, report.originalFilename)}
-                      >
-                        <Download className="w-4 h-4" /> Download
-                      </Button>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => setPreviewReport(report)}
+                        >
+                          <Eye className="w-4 h-4" /> Preview
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          onClick={() => api.downloadReport(report.id, report.originalFilename)}
+                        >
+                          <Download className="w-4 h-4" />
+                        </Button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -381,14 +409,17 @@ export function DoctorDashboard({ notify }) {
         }
       >
         <div className="space-y-5">
-          <form onSubmit={handleAddNote} className="space-y-3">
+          <form onSubmit={handleAddNote} noValidate className="space-y-3">
             <Textarea
               label="Add Clinical Note"
               rows={3}
-              required
               placeholder="Diagnosis, vitals, prescription, or follow-up instructions..."
               value={newNote}
-              onChange={(e) => setNewNote(e.target.value)}
+              error={noteError}
+              onChange={(e) => {
+                setNewNote(e.target.value);
+                setNoteError('');
+              }}
             />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <Button type="submit" variant="primary" disabled={savingNote}>
@@ -435,6 +466,13 @@ export function DoctorDashboard({ notify }) {
           </div>
         </div>
       </Modal>
+
+      {/* Modal: Inline Report Preview */}
+      <ReportPreviewModal
+        report={previewReport}
+        onClose={() => setPreviewReport(null)}
+        notify={notify}
+      />
     </div>
   );
 }

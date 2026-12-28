@@ -1,7 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, CheckCircle2, Lock, Search, Stethoscope } from 'lucide-react';
-import { api } from '../api/client';
+import {
+  ArrowRight,
+  CalendarCheck,
+  CheckCircle2,
+  FileCheck2,
+  Lock,
+  MailCheck,
+  Stethoscope,
+} from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -9,36 +16,12 @@ import { useAuth } from '../context/AuthContext';
 
 export function LandingPage() {
   const { user } = useAuth();
-  const [specialization, setSpecialization] = useState('');
-  const [doctors, setDoctors] = useState([]);
-  const [searching, setSearching] = useState(false);
-
-  async function fetchDoctors(query = '') {
-    setSearching(true);
-    try {
-      const res = await api.searchDoctors(query);
-      setDoctors(res.doctors || []);
-    } catch {
-      setDoctors([]);
-    } finally {
-      setSearching(false);
-    }
-  }
-
-  useEffect(() => {
-    fetchDoctors('');
-  }, []);
-
-  function handleSearch(e) {
-    e.preventDefault();
-    fetchDoctors(specialization);
-  }
 
   return (
-    <div className="pb-24">
-      {/* Hero */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-16 pb-20">
-        <div className="grid lg:grid-cols-12 gap-12 items-center">
+    <div className="pb-20">
+      {/* Section 1: Hero */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-14 pb-16 sm:pt-20 sm:pb-20">
+        <div className="grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           <div className="lg:col-span-7 space-y-6">
             <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#CCFBF1] border-[1.5px] border-[#1A1A1A] text-xs font-extrabold text-[#0F766E]">
               <span className="w-2 h-2 rounded-full bg-[#0D9488]" />
@@ -54,8 +37,8 @@ export function LandingPage() {
             </h1>
 
             <p className="text-base sm:text-lg text-[#4A4A4A] max-w-lg leading-relaxed">
-              Book specialists, upload lab reports, and keep your health profile locked until a
-              doctor accepts your visit.
+              Manage your health profile, upload medical reports, and book specialists. Doctors only
+              unlock your records after accepting your visit.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -65,15 +48,14 @@ export function LandingPage() {
                   <ArrowRight className="w-4 h-4" />
                 </Button>
               </Link>
-              <a href="#doctors">
+              <Link to="/doctors">
                 <Button size="lg" variant="secondary">
-                  Find a Doctor
+                  Browse Doctors
                 </Button>
-              </a>
+              </Link>
             </div>
           </div>
 
-          {/* Clean Preview Card */}
           <div className="lg:col-span-5">
             <Card elevated className="p-6 bg-[#FFF6E8]">
               <div className="flex items-center justify-between pb-4 border-b border-[#1A1A1A]/15">
@@ -92,15 +74,15 @@ export function LandingPage() {
               <div className="py-4 space-y-3 text-sm">
                 <div className="flex items-center justify-between text-[#4A4A4A]">
                   <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <Lock className="w-3.5 h-3.5 text-[#0D9488]" /> Health profile access
+                    <Lock className="w-3.5 h-3.5 text-[#0D9488]" /> Patient record access
                   </span>
                   <span className="font-bold text-[#1A1A1A]">Unlocked</span>
                 </div>
                 <div className="flex items-center justify-between text-[#4A4A4A]">
                   <span className="inline-flex items-center gap-1.5 font-semibold">
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0D9488]" /> Doctor notes
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0D9488]" /> Consultation notes
                   </span>
-                  <span className="font-bold text-[#1A1A1A]">Added before complete</span>
+                  <span className="font-bold text-[#1A1A1A]">Required to complete</span>
                 </div>
               </div>
 
@@ -113,11 +95,14 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* How It Works */}
-      <section id="how-it-works" className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] mb-8">
-          How CarePin works
-        </h2>
+      {/* Section 2: How It Works */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+        <div className="mb-8">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D9488]">Workflow</p>
+          <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] mt-1">
+            Three steps from booking to consultation notes
+          </h2>
+        </div>
 
         <div className="grid md:grid-cols-3 gap-6">
           {[
@@ -125,19 +110,19 @@ export function LandingPage() {
               step: '01',
               color: 'bg-[#FFC531]',
               title: 'Health Profile & Reports',
-              desc: 'Save your DOB, blood group, and allergies. Upload PDF or image reports up to 5 MB.',
+              desc: 'Keep your DOB, blood group, and allergies updated. Upload PDF or image reports up to 5 MB.',
             },
             {
               step: '02',
               color: 'bg-[#6BCB77]',
-              title: 'Request & Approval',
-              desc: 'Book a specialist by field. Your profile stays private until the doctor accepts.',
+              title: 'Book & Consent',
+              desc: 'Pick a specialist and slot. Your health profile stays private until the doctor accepts.',
             },
             {
               step: '03',
               color: 'bg-[#4D96FF] text-white',
               title: 'Notes & Completion',
-              desc: 'Doctors record read-only clinical notes before marking any visit completed.',
+              desc: 'Doctors record read-only clinical notes before marking an appointment completed.',
             },
           ].map((item) => (
             <Card key={item.step} className="p-6">
@@ -153,63 +138,57 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* Doctor Directory */}
-      <section id="doctors" className="max-w-5xl mx-auto px-4 sm:px-6 pt-8">
-        <Card className="p-6 sm:p-8 bg-[#FFF6E8]">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-            <div>
-              <h2 className="font-display text-2xl font-extrabold text-[#1A1A1A]">
-                Find a specialist
-              </h2>
-              <p className="text-sm text-[#4A4A4A]">Search available doctors by specialization.</p>
-            </div>
-
-            <form onSubmit={handleSearch} className="flex w-full sm:w-auto gap-2">
-              <div className="relative flex-1 sm:w-64">
-                <Search className="w-4 h-4 text-[#4A4A4A] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={specialization}
-                  onChange={(e) => setSpecialization(e.target.value)}
-                  placeholder="Cardiology, Pediatrics..."
-                  className="w-full pl-10 pr-3 py-2 bg-white border-[1.5px] border-[#1A1A1A] rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
-                />
-              </div>
-              <Button type="submit" variant="primary" size="sm" disabled={searching}>
-                {searching ? 'Searching...' : 'Search'}
-              </Button>
-            </form>
-          </div>
-
-          {doctors.length === 0 ? (
-            <p className="text-sm font-semibold text-[#4A4A4A] py-6 text-center bg-white rounded-2xl border border-[#1A1A1A]/15">
-              {searching ? 'Searching specialists...' : 'No doctors found for that specialization.'}
+      {/* Section 3: Built-in Safeguards */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+        <div className="grid sm:grid-cols-3 gap-6">
+          <div className="p-6 rounded-3xl bg-[#FFF6E8] border-[1.5px] border-[#1A1A1A]">
+            <Lock className="w-6 h-6 text-[#0D9488] mb-3" />
+            <h3 className="font-display font-bold text-base mb-1">Appointment-Gated Access</h3>
+            <p className="text-sm text-[#4A4A4A]">
+              Doctors cannot view patient profiles or download reports without an accepted or
+              completed visit.
             </p>
-          ) : (
-            <div className="bg-white border-[1.5px] border-[#1A1A1A] rounded-2xl divide-y divide-[#1A1A1A]/10">
-              {doctors.map((doc) => (
-                <div
-                  key={doc.id}
-                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <h3 className="font-display font-bold text-base text-[#1A1A1A]">
-                        {doc.name}
-                      </h3>
-                      <Badge tone="DOCTOR">{doc.specialization}</Badge>
-                    </div>
-                    <p className="text-xs text-[#4A4A4A] mt-0.5">{doc.email}</p>
-                  </div>
-                  <Link to={user ? '/dashboard' : '/auth?mode=register'}>
-                    <Button variant="secondary" size="sm">
-                      Book Visit
-                    </Button>
-                  </Link>
-                </div>
-              ))}
+          </div>
+          <div className="p-6 rounded-3xl bg-[#FFF6E8] border-[1.5px] border-[#1A1A1A]">
+            <CalendarCheck className="w-6 h-6 text-[#0D9488] mb-3" />
+            <h3 className="font-display font-bold text-base mb-1">Slot Conflict Protection</h3>
+            <p className="text-sm text-[#4A4A4A]">
+              Transactional booking locks prevent double-booking a doctor within a 30-minute
+              window.
+            </p>
+          </div>
+          <div className="p-6 rounded-3xl bg-[#FFF6E8] border-[1.5px] border-[#1A1A1A]">
+            <div className="flex items-center gap-2 mb-3">
+              <FileCheck2 className="w-6 h-6 text-[#0D9488]" />
+              <MailCheck className="w-5 h-5 text-[#0D9488]" />
             </div>
-          )}
+            <h3 className="font-display font-bold text-base mb-1">Inline Preview &amp; Emails</h3>
+            <p className="text-sm text-[#4A4A4A]">
+              Preview PDFs and images right in the browser, with Resend email alerts on every
+              milestone.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Section 4: Ready CTA */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-6">
+        <Card className="p-8 sm:p-10 bg-[#CCFBF1]/45 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
+          <div>
+            <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1A1A1A]">
+              Ready to book your next visit?
+            </h2>
+            <p className="text-sm sm:text-base text-[#4A4A4A] mt-1">
+              Explore available specialists by field or open your CarePin dashboard.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-3 shrink-0">
+            <Link to="/doctors">
+              <Button variant="primary" size="lg">
+                Go to Doctors <ArrowRight className="w-4 h-4" />
+              </Button>
+            </Link>
+          </div>
         </Card>
       </section>
     </div>
