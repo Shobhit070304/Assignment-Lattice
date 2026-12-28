@@ -116,9 +116,19 @@ Seeded automatically by `schema.sql` and `npm run seed` (password for all 3: `Do
 
 ## Deployment (Vercel + Render)
 
-1. **Backend on Render**:
-   - Connect this repository to Render (uses [render.yaml](render.yaml), `rootDir: backend`, health check `/api/health`).
-   - Set `DATABASE_URL` (Neon connection string), `CLIENT_URL` (your Vercel URL), and `RESEND_API_KEY`.
+1. **Backend on Render (Docker)**:
+   - Uses [render.yaml](render.yaml) with `runtime: docker`, `rootDir: backend`, `dockerfilePath: ./Dockerfile`, and health check `/api/health`.
+   - If creating or updating the service manually in the Render Dashboard:
+     - **Runtime / Language**: `Docker`
+     - **Root Directory**: `backend`
+     - **Dockerfile Path**: `./Dockerfile`
+     - **Health Check Path**: `/api/health`
+   - Set environment variables: `DATABASE_URL` (Neon connection string), `DB_SSL=true`, `JWT_SECRET`, `CLIENT_URL` (your Vercel URL), and `RESEND_API_KEY`.
+   - *(Optional standalone backend container run)*:
+     ```bash
+     docker build -t carepin-api ./backend
+     docker run -p 5000:5000 --env-file backend/.env carepin-api
+     ```
 2. **Frontend on Vercel**:
    - Import the `frontend/` directory on Vercel ([vercel.json](frontend/vercel.json) handles React Router rewrites).
    - Set `VITE_API_URL` to `https://<your-render-service>.onrender.com/api`.
