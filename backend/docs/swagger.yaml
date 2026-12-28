@@ -223,8 +223,12 @@ paths:
       responses:
         '201':
           description: Appointment created with status REQUESTED
+        '400':
+          description: Validation error (past date or missing reason)
         '403':
           description: Only patients can request appointments
+        '409':
+          description: Doctor already has an appointment within 30 minutes of this slot
     get:
       summary: List authenticated user's appointments
       tags: [Appointments]

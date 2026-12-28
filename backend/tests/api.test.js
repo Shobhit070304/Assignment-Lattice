@@ -47,6 +47,54 @@ test('POST /api/auth/register requires specialization when role is DOCTOR', asyn
   assert.match(res.body.message, /Specialization is required/i);
 });
 
+test('POST /api/appointments rejects past appointment dates via validation', async () => {
+  const res = await request(app)
+    .post('/api/appointments')
+    .set('Authorization', `Bearer ${patientToken}`)
+    .send({
+      doctorId: 1,
+      appointmentDate: '2020-01-01T10:00:00Z',
+      reason: 'Annual checkup appointment',
+    });
+  assert.equal(res.status, 400);
+  assert.match(res.body.message, /future/i);
+});
+
+test('POST /api/appointments returns 409 when doctor slot conflicts inside transaction', async () => {
+  const originalConnect = pool.connect.bind(pool);
+  pool.connect = async () => ({
+    query: async (sql) => {
+      if (sql === 'BEGIN' || sql === 'ROLLBACK' || sql === 'COMMIT') return {};
+      if (sql.includes('FOR UPDATE')) {
+        return {
+          rows: [{ id: 1, name: 'Dr. Ananya Rao', email: 'doc@clinic.test', specialization: 'Cardiology' }],
+        };
+      }
+      if (sql.includes('FROM appointments')) {
+        return { rows: [{ id: 99 }] };
+      }
+      return { rows: [] };
+    },
+    release: () => {},
+  });
+
+  try {
+    const futureDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const res = await request(app)
+      .post('/api/appointments')
+      .set('Authorization', `Bearer ${patientToken}`)
+      .send({
+        doctorId: 1,
+        appointmentDate: futureDate,
+        reason: 'Follow-up cardiology consultation',
+      });
+    assert.equal(res.status, 409);
+    assert.match(res.body.message, /30 minutes/i);
+  } finally {
+    pool.connect = originalConnect;
+  }
+});
+
 test('PATCH /api/appointments/:id/status blocks PATIENT role with 403', async () => {
   const res = await request(app)
     .patch('/api/appointments/10/status')
@@ -94,7 +142,7 @@ test('PATCH /api/appointments/:id/status blocks COMPLETED if doctor has not adde
           id: 10,
           patient_id: 2,
           doctor_id: 1,
-          appointment_date: '2026-12-30T10:30:00Z',
+          appointment_date: '2027-01-15T10:30:00Z',
           status: 'ACCEPTED',
           patientName: 'Rohan Verma',
           patientEmail: 'patient@clinic.test',

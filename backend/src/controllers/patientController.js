@@ -1,7 +1,6 @@
 const pool = require('../config/db');
 const AppError = require('../utils/AppError');
-
-const VALID_BLOOD_GROUPS = new Set(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']);
+const { patientProfileSchema, parseOrThrow } = require('../utils/validation');
 
 /**
  * GET /api/patients/me
@@ -37,27 +36,11 @@ async function getMyProfile(req, res, next) {
  */
 async function updateMyProfile(req, res, next) {
   try {
-    const { dateOfBirth, bloodGroup, allergies } = req.body;
+    const { dateOfBirth, bloodGroup, allergies } = parseOrThrow(patientProfileSchema, req.body);
 
-    let normalizedDob = null;
-    if (dateOfBirth !== undefined && dateOfBirth !== null && dateOfBirth !== '') {
-      const parsed = new Date(dateOfBirth);
-      if (Number.isNaN(parsed.getTime())) {
-        return next(new AppError('Invalid dateOfBirth format. Use YYYY-MM-DD.', 400));
-      }
-      normalizedDob = parsed.toISOString().slice(0, 10);
-    }
-
-    let normalizedBlood = null;
-    if (bloodGroup !== undefined && bloodGroup !== null && String(bloodGroup).trim() !== '') {
-      normalizedBlood = String(bloodGroup).trim().toUpperCase();
-      if (!VALID_BLOOD_GROUPS.has(normalizedBlood)) {
-        return next(new AppError('Invalid blood group. Expected A+, A-, B+, B-, AB+, AB-, O+, or O-.', 400));
-      }
-    }
-
-    const normalizedAllergies =
-      allergies !== undefined && allergies !== null ? String(allergies).trim() : null;
+    const normalizedDob = dateOfBirth ? new Date(dateOfBirth).toISOString().slice(0, 10) : null;
+    const normalizedBlood = bloodGroup ? bloodGroup.toUpperCase() : null;
+    const normalizedAllergies = allergies || null;
 
     await pool.query(
       `INSERT INTO patient_profiles (user_id, date_of_birth, blood_group, allergies)

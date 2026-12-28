@@ -1,101 +1,89 @@
--- Clinic Management System - MySQL Database Schema
--- Compatible with MySQL 8.0+
+-- Clinic Management System - PostgreSQL Schema (Neon & Docker compatible)
 
-CREATE DATABASE IF NOT EXISTS clinic_management
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-USE clinic_management;
-
--- Core users table for both PATIENT and DOCTOR accounts
 CREATE TABLE IF NOT EXISTS users (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  id SERIAL PRIMARY KEY,
   name VARCHAR(120) NOT NULL,
-  email VARCHAR(191) NOT NULL,
+  email VARCHAR(191) NOT NULL UNIQUE,
   password_hash VARCHAR(255) NOT NULL,
-  role ENUM('PATIENT', 'DOCTOR') NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  UNIQUE KEY uk_users_email (email),
-  KEY idx_users_role (role)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  role VARCHAR(20) NOT NULL CHECK (role IN ('PATIENT', 'DOCTOR')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
--- Doctor-specific profile (specialization)
+CREATE INDEX IF NOT EXISTS idx_users_role ON users (role);
+
 CREATE TABLE IF NOT EXISTS doctor_profiles (
-  user_id INT UNSIGNED PRIMARY KEY,
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   specialization VARCHAR(120) NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_doctor_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-  KEY idx_doctor_specialization (specialization)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
--- Patient-specific health profile
+CREATE INDEX IF NOT EXISTS idx_doctor_specialization ON doctor_profiles (specialization);
+
 CREATE TABLE IF NOT EXISTS patient_profiles (
-  user_id INT UNSIGNED PRIMARY KEY,
+  user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   date_of_birth DATE NULL,
   blood_group VARCHAR(10) NULL,
   allergies TEXT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_patient_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
--- Appointments connecting patients and doctors
 CREATE TABLE IF NOT EXISTS appointments (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  patient_id INT UNSIGNED NOT NULL,
-  doctor_id INT UNSIGNED NOT NULL,
-  appointment_date DATETIME NOT NULL,
+  id SERIAL PRIMARY KEY,
+  patient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  doctor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  appointment_date TIMESTAMPTZ NOT NULL,
   reason VARCHAR(500) NOT NULL,
-  status ENUM('REQUESTED', 'ACCEPTED', 'REJECTED', 'COMPLETED') NOT NULL DEFAULT 'REQUESTED',
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_appointment_patient FOREIGN KEY (patient_id) REFERENCES users(id) ON DELETE CASCADE,
-  CONSTRAINT fk_appointment_doctor FOREIGN KEY (doctor_id) REFERENCES users(id) ON DELETE CASCADE,
-  KEY idx_appointments_patient_status (patient_id, status),
-  KEY idx_appointments_doctor_status (doctor_id, status),
-  KEY idx_appointments_date (appointment_date)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  status VARCHAR(20) NOT NULL DEFAULT 'REQUESTED' CHECK (status IN ('REQUESTED', 'ACCEPTED', 'REJECTED', 'COMPLETED')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
--- Patient-uploaded medical reports (PDF, JPG/JPEG, PNG up to 5 MB)
+CREATE INDEX IF NOT EXISTS idx_appointments_patient_status ON appointments (patient_id, status);
+CREATE INDEX IF NOT EXISTS idx_appointments_doctor_status ON appointments (doctor_id, status);
+CREATE INDEX IF NOT EXISTS idx_appointments_date ON appointments (appointment_date);
+
 CREATE TABLE IF NOT EXISTS medical_reports (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  patient_id INT UNSIGNED NOT NULL,
+  id SERIAL PRIMARY KEY,
+  patient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title VARCHAR(200) NOT NULL,
   original_filename VARCHAR(255) NOT NULL,
   stored_filename VARCHAR(255) NOT NULL,
   mime_type VARCHAR(100) NOT NULL,
-  file_size INT UNSIGNED NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT fk_report_patient FOREIGN KEY (patient_id) REFERENCES users(id) ON DELETE CASCADE,
-  KEY idx_reports_patient (patient_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  file_size INTEGER NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
--- Clinical notes added by the assigned doctor on an accepted appointment
+CREATE INDEX IF NOT EXISTS idx_reports_patient ON medical_reports (patient_id);
+
 CREATE TABLE IF NOT EXISTS doctor_notes (
-  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  appointment_id INT UNSIGNED NOT NULL,
-  doctor_id INT UNSIGNED NOT NULL,
+  id SERIAL PRIMARY KEY,
+  appointment_id INTEGER NOT NULL REFERENCES appointments(id) ON DELETE CASCADE,
+  doctor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   note TEXT NOT NULL,
-  created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-  CONSTRAINT fk_note_appointment FOREIGN KEY (appointment_id) REFERENCES appointments(id) ON DELETE CASCADE,
-  CONSTRAINT fk_note_doctor FOREIGN KEY (doctor_id) REFERENCES users(id) ON DELETE CASCADE,
-  KEY idx_notes_appointment (appointment_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_notes_appointment ON doctor_notes (appointment_id);
 
 -- Seed 3 demo doctors (default password: Doctor@123)
-INSERT IGNORE INTO users (name, email, password_hash, role) VALUES
+INSERT INTO users (name, email, password_hash, role) VALUES
   ('Dr. Ananya Rao', 'ananya.rao@carepin.clinic', '$2a$10$Lj/fVHZhkprOIjzdtj/CqOKw9ljUgn4kWKGnY2.nKMhLGySSYaZRC', 'DOCTOR'),
   ('Dr. Vikram Mehta', 'vikram.mehta@carepin.clinic', '$2a$10$Lj/fVHZhkprOIjzdtj/CqOKw9ljUgn4kWKGnY2.nKMhLGySSYaZRC', 'DOCTOR'),
-  ('Dr. Meera Iyer', 'meera.iyer@carepin.clinic', '$2a$10$Lj/fVHZhkprOIjzdtj/CqOKw9ljUgn4kWKGnY2.nKMhLGySSYaZRC', 'DOCTOR');
+  ('Dr. Meera Iyer', 'meera.iyer@carepin.clinic', '$2a$10$Lj/fVHZhkprOIjzdtj/CqOKw9ljUgn4kWKGnY2.nKMhLGySSYaZRC', 'DOCTOR')
+ON CONFLICT (email) DO NOTHING;
 
-INSERT IGNORE INTO doctor_profiles (user_id, specialization)
-SELECT id, 'Cardiology' FROM users WHERE email = 'ananya.rao@carepin.clinic';
+INSERT INTO doctor_profiles (user_id, specialization)
+SELECT id, 'Cardiology' FROM users WHERE email = 'ananya.rao@carepin.clinic'
+ON CONFLICT (user_id) DO NOTHING;
 
-INSERT IGNORE INTO doctor_profiles (user_id, specialization)
-SELECT id, 'Dermatology' FROM users WHERE email = 'vikram.mehta@carepin.clinic';
+INSERT INTO doctor_profiles (user_id, specialization)
+SELECT id, 'Dermatology' FROM users WHERE email = 'vikram.mehta@carepin.clinic'
+ON CONFLICT (user_id) DO NOTHING;
 
-INSERT IGNORE INTO doctor_profiles (user_id, specialization)
-SELECT id, 'Pediatrics' FROM users WHERE email = 'meera.iyer@carepin.clinic';
+INSERT INTO doctor_profiles (user_id, specialization)
+SELECT id, 'Pediatrics' FROM users WHERE email = 'meera.iyer@carepin.clinic'
+ON CONFLICT (user_id) DO NOTHING;

@@ -28,10 +28,17 @@ async function uploadMedicalReport(req, res, next) {
     }
 
     const title = req.body.title ? String(req.body.title).trim() : '';
-    if (!title) {
+    if (title.length < 2 || title.length > 200) {
       // Remove orphaned file from disk if metadata validation fails
       await fs.promises.unlink(req.file.path).catch(() => {});
-      return next(new AppError('Report title is required.', 400));
+      return next(
+        new AppError(
+          title.length === 0
+            ? 'Report title is required.'
+            : 'Report title must be between 2 and 200 characters.',
+          400
+        )
+      );
     }
 
     const { rows } = await pool.query(

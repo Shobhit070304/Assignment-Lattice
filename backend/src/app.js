@@ -8,6 +8,7 @@ const YAML = require('yamljs');
 
 const config = require('./config/env');
 const requestLogger = require('./middleware/requestLogger');
+const { apiLimiter } = require('./middleware/rateLimiter');
 const errorHandler = require('./middleware/errorHandler');
 const authRoutes = require('./routes/authRoutes');
 const doctorRoutes = require('./routes/doctorRoutes');
@@ -18,6 +19,9 @@ const noteRoutes = require('./routes/noteRoutes');
 
 const app = express();
 
+// Trust reverse proxy headers (Render / Vercel / Nginx) for accurate rate limiting
+app.set('trust proxy', 1);
+
 // Security & CORS middleware
 app.use(helmet());
 app.use(
@@ -26,9 +30,10 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
+app.use('/api', apiLimiter);
 
 // Health check endpoint
 app.get('/api/health', (_req, res) => {

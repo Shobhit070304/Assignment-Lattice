@@ -1,5 +1,6 @@
 const pool = require('../config/db');
 const AppError = require('../utils/AppError');
+const { noteSchema, parseOrThrow } = require('../utils/validation');
 
 /**
  * POST /api/appointments/:appointmentId/notes
@@ -12,10 +13,7 @@ async function addDoctorNote(req, res, next) {
       return next(new AppError('Invalid appointment ID.', 400));
     }
 
-    const noteText = req.body.note ? String(req.body.note).trim() : '';
-    if (!noteText) {
-      return next(new AppError('Note content is required.', 400));
-    }
+    const { note: noteText } = parseOrThrow(noteSchema, req.body);
 
     const { rows: apptRows } = await pool.query('SELECT * FROM appointments WHERE id = $1', [appointmentId]);
     if (apptRows.length === 0) {
@@ -110,10 +108,7 @@ async function updateDoctorNote(req, res, next) {
       return next(new AppError('Invalid note ID.', 400));
     }
 
-    const noteText = req.body.note ? String(req.body.note).trim() : '';
-    if (!noteText) {
-      return next(new AppError('Note content is required.', 400));
-    }
+    const { note: noteText } = parseOrThrow(noteSchema, req.body);
 
     const { rows } = await pool.query('SELECT * FROM doctor_notes WHERE id = $1', [noteId]);
     if (rows.length === 0) {

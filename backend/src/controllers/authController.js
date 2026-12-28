@@ -3,6 +3,7 @@ const jwt = require('jsonwebtoken');
 const pool = require('../config/db');
 const config = require('../config/env');
 const AppError = require('../utils/AppError');
+const { registerSchema, loginSchema, parseOrThrow } = require('../utils/validation');
 const { sendOnboardingEmail } = require('../services/emailService');
 
 function signToken(user) {
@@ -23,30 +24,16 @@ function signToken(user) {
  * Registers a new PATIENT or DOCTOR and sends an onboarding email via Resend.
  */
 async function register(req, res, next) {
-  const { name, email, password, role, specialization, dateOfBirth, bloodGroup, allergies } = req.body;
-
-  if (!name || !String(name).trim()) {
-    return next(new AppError('Name is required.', 400));
-  }
-  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
-    return next(new AppError('A valid email address is required.', 400));
-  }
-  if (!password || String(password).length < 6) {
-    return next(new AppError('Password must be at least 6 characters long.', 400));
+  let validated;
+  try {
+    validated = parseOrThrow(registerSchema, req.body);
+  } catch (err) {
+    return next(err);
   }
 
-  const normalizedRole = String(role || '').toUpperCase();
-  if (!['PATIENT', 'DOCTOR'].includes(normalizedRole)) {
-    return next(new AppError('Role must be either PATIENT or DOCTOR.', 400));
-  }
-
-  if (normalizedRole === 'DOCTOR' && (!specialization || !String(specialization).trim())) {
-    return next(new AppError('Specialization is required for doctors.', 400));
-  }
-
-  const cleanEmail = String(email).trim().toLowerCase();
-  const cleanName = String(name).trim();
-  const cleanSpec = specialization ? String(specialization).trim() : null;
+  const { name, email, password, role, specialization, dateOfBirth, bloodGroup, allergies } = validated;
+  const cleanEmail = email.toLowerCase();
+  const cleanSpec = specialization || null;
 
   const client = await pool.connect();
   try {
@@ -58,14 +45,14 @@ async function register(req, res, next) {
       return next(new AppError('An account with this email already exists.', 409));
     }
 
-    const passwordHash = await bcrypt.hash(String(password), 10);
+    const passwordHash = await bcrypt.hash(password, 10);
     const userResult = await client.query(
       'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id',
-      [cleanName, cleanEmail, passwordHash, normalizedRole]
+      [name, cleanEmail, passwordHash, role]
     );
     const userId = userResult.rows[0].id;
 
-    if (normalizedRole === 'DOCTOR') {
+    if (role === 'DOCTOR') {
       await client.query(
         'INSERT INTO doctor_profiles (user_id, specialization) VALUES ($1, $2)',
         [userId, cleanSpec]
@@ -75,9 +62,9 @@ async function register(req, res, next) {
         'INSERT INTO patient_profiles (user_id, date_of_birth, blood_group, allergies) VALUES ($1, $2, $3, $4)',
         [
           userId,
-          dateOfBirth || null,
-          bloodGroup ? String(bloodGroup).trim() : null,
-          allergies ? String(allergies).trim() : null,
+          dateOfBirth ? new Date(dateOfBirth).toISOString().slice(0, 10) : null,
+          bloodGroup ? bloodGroup.toUpperCase() : null,
+          allergies || null,
         ]
       );
     }
@@ -86,10 +73,10 @@ async function register(req, res, next) {
 
     const user = {
       id: userId,
-      name: cleanName,
+      name,
       email: cleanEmail,
-      role: normalizedRole,
-      ...(normalizedRole === 'DOCTOR' ? { specialization: cleanSpec } : {}),
+      role,
+      ...(role === 'DOCTOR' ? { specialization: cleanSpec } : {}),
     };
 
     const token = signToken(user);
@@ -97,8 +84,8 @@ async function register(req, res, next) {
     // Send onboarding email without blocking or failing registration on email errors
     await sendOnboardingEmail({
       to: cleanEmail,
-      name: cleanName,
-      role: normalizedRole,
+      name,
+      role,
       specialization: cleanSpec,
     });
 
@@ -122,12 +109,9 @@ async function register(req, res, next) {
  */
 async function login(req, res, next) {
   try {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      return next(new AppError('Email and password are required.', 400));
-    }
+    const { email, password } = parseOrThrow(loginSchema, req.body);
+    const cleanEmail = email.toLowerCase();
 
-    const cleanEmail = String(email).trim().toLowerCase();
     const { rows } = await pool.query(
       `SELECT u.id, u.name, u.email, u.password_hash, u.role, d.specialization
        FROM users u
@@ -141,7 +125,7 @@ async function login(req, res, next) {
     }
 
     const row = rows[0];
-    const isMatch = await bcrypt.compare(String(password), row.password_hash);
+    const isMatch = await bcrypt.compare(password, row.password_hash);
     if (!isMatch) {
       return next(new AppError('Invalid email or password.', 401));
     }

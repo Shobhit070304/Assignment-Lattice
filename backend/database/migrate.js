@@ -4,10 +4,10 @@ const pool = require('../src/config/db');
 const config = require('../src/config/env');
 
 /**
- * Runs database/schema.pg.sql against Neon/PostgreSQL to create tables and seed demo doctors.
+ * Runs database/schema.sql against PostgreSQL to create tables and seed demo doctors.
  */
 async function runMigration() {
-  const schemaPath = path.join(__dirname, 'schema.pg.sql');
+  const schemaPath = path.join(__dirname, 'schema.sql');
   const sql = fs.readFileSync(schemaPath, 'utf8');
 
   console.log(

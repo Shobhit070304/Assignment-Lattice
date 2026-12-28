@@ -1,68 +1,82 @@
 const pool = require('../config/db');
 const AppError = require('../utils/AppError');
 const {
+  createAppointmentSchema,
+  updateStatusSchema,
+  parseOrThrow,
+} = require('../utils/validation');
+const {
   sendNewAppointmentEmail,
   sendAppointmentStatusEmail,
 } = require('../services/emailService');
 
 const VALID_STATUSES = new Set(['REQUESTED', 'ACCEPTED', 'REJECTED', 'COMPLETED']);
-
-/**
- * Validates and normalizes an input date to an ISO timestamp string.
- */
-function toIsoTimestamp(input) {
-  const date = new Date(input);
-  if (Number.isNaN(date.getTime())) {
-    return null;
-  }
-  return date.toISOString();
-}
+const SLOT_WINDOW_SECONDS = 30 * 60; // 30-minute consultation buffer per slot
 
 /**
  * POST /api/appointments
- * Patient requests an appointment with a doctor (defaults to REQUESTED).
+ * Patient requests an appointment with a doctor inside a transaction that locks
+ * the doctor row and checks for conflicting slots within +/- 30 minutes.
  */
 async function createAppointment(req, res, next) {
+  let validated;
   try {
-    const { doctorId, appointmentDate, reason } = req.body;
+    validated = parseOrThrow(createAppointmentSchema, req.body);
+  } catch (err) {
+    return next(err);
+  }
 
-    const parsedDoctorId = Number(doctorId);
-    if (!Number.isInteger(parsedDoctorId) || parsedDoctorId <= 0) {
-      return next(new AppError('Valid doctorId is required.', 400));
-    }
+  const { doctorId, appointmentDate, reason } = validated;
+  const formattedDate = new Date(appointmentDate).toISOString();
 
-    const formattedDate = toIsoTimestamp(appointmentDate);
-    if (!formattedDate) {
-      return next(new AppError('Valid appointmentDate is required.', 400));
-    }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
 
-    if (!reason || !String(reason).trim()) {
-      return next(new AppError('Appointment reason is required.', 400));
-    }
-    const cleanReason = String(reason).trim().slice(0, 500);
-
-    // Ensure the target user exists and is a DOCTOR
-    const { rows: doctors } = await pool.query(
+    // Lock the doctor row so concurrent bookings for the same doctor serialize cleanly
+    const { rows: doctors } = await client.query(
       `SELECT u.id, u.name, u.email, d.specialization
        FROM users u
        INNER JOIN doctor_profiles d ON d.user_id = u.id
-       WHERE u.id = $1 AND u.role = 'DOCTOR'`,
-      [parsedDoctorId]
+       WHERE u.id = $1 AND u.role = 'DOCTOR'
+       FOR UPDATE OF u`,
+      [doctorId]
     );
 
     if (doctors.length === 0) {
+      await client.query('ROLLBACK');
       return next(new AppError('Doctor not found.', 404));
     }
     const doctor = doctors[0];
 
-    const inserted = await pool.query(
+    // Check for conflicting REQUESTED or ACCEPTED appointments within +/- 30 minutes
+    const { rows: conflicts } = await client.query(
+      `SELECT id FROM appointments
+       WHERE doctor_id = $1
+         AND status IN ('REQUESTED', 'ACCEPTED')
+         AND ABS(EXTRACT(EPOCH FROM (appointment_date - $2::timestamptz))) < $3
+       LIMIT 1`,
+      [doctorId, formattedDate, SLOT_WINDOW_SECONDS]
+    );
+
+    if (conflicts.length > 0) {
+      await client.query('ROLLBACK');
+      return next(
+        new AppError(
+          'This doctor already has an appointment within 30 minutes of the selected time. Please choose another slot.',
+          409
+        )
+      );
+    }
+
+    const inserted = await client.query(
       `INSERT INTO appointments (patient_id, doctor_id, appointment_date, reason, status)
        VALUES ($1, $2, $3, $4, 'REQUESTED')
        RETURNING id`,
-      [req.user.id, parsedDoctorId, formattedDate, cleanReason]
+      [req.user.id, doctorId, formattedDate, reason]
     );
 
-    const { rows } = await pool.query(
+    const { rows } = await client.query(
       `SELECT a.id, a.patient_id AS "patientId", a.doctor_id AS "doctorId",
               a.appointment_date AS "appointmentDate", a.reason, a.status,
               a.created_at AS "createdAt", a.updated_at AS "updatedAt",
@@ -78,13 +92,15 @@ async function createAppointment(req, res, next) {
       [inserted.rows[0].id]
     );
 
+    await client.query('COMMIT');
+
     // Send email notification safely; failures do not affect appointment creation
     await sendNewAppointmentEmail({
       doctorEmail: doctor.email,
       doctorName: doctor.name,
       patientName: req.user.name,
       appointmentDate: formattedDate,
-      reason: cleanReason,
+      reason,
     });
 
     return res.status(201).json({
@@ -93,7 +109,10 @@ async function createAppointment(req, res, next) {
       appointment: rows[0],
     });
   } catch (err) {
+    await client.query('ROLLBACK');
     return next(err);
+  } finally {
+    client.release();
   }
 }
 
@@ -157,10 +176,7 @@ async function updateAppointmentStatus(req, res, next) {
       return next(new AppError('Invalid appointment ID.', 400));
     }
 
-    const nextStatus = req.body.status ? String(req.body.status).toUpperCase() : '';
-    if (!['ACCEPTED', 'REJECTED', 'COMPLETED'].includes(nextStatus)) {
-      return next(new AppError('Status must be ACCEPTED, REJECTED, or COMPLETED.', 400));
-    }
+    const { status: nextStatus } = parseOrThrow(updateStatusSchema, req.body);
 
     const { rows } = await pool.query(
       `SELECT a.*, p.name AS "patientName", p.email AS "patientEmail",
