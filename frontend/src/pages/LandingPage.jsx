@@ -1,14 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  CalendarCheck,
-  FileText,
-  Lock,
-  Search,
-  ShieldCheck,
-  Stethoscope,
-} from 'lucide-react';
+import { ArrowRight, CheckCircle2, Lock, Search, Stethoscope } from 'lucide-react';
 import { api } from '../api/client';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -43,102 +35,78 @@ export function LandingPage() {
   }
 
   return (
-    <div className="pb-20">
-      {/* Hero Section */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-16">
-        <div className="grid lg:grid-cols-12 gap-10 items-center">
+    <div className="pb-24">
+      {/* Hero */}
+      <section className="max-w-5xl mx-auto px-4 sm:px-6 pt-16 pb-20">
+        <div className="grid lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FFF6E8] border-2 border-[#1A1A1A] shadow-[2px_2px_0_#1A1A1A] text-xs font-extrabold tracking-wide">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#0D9488]" />
-              CLINIC MANAGEMENT • CONSENT-FIRST CARE
-            </div>
+            <span className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#CCFBF1] border-[1.5px] border-[#1A1A1A] text-xs font-extrabold text-[#0F766E]">
+              <span className="w-2 h-2 rounded-full bg-[#0D9488]" />
+              CONSENT-FIRST CLINIC CARE
+            </span>
 
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[54px] font-extrabold leading-[1.08] tracking-tight text-[#1A1A1A]">
-              Turn clinic visits into{' '}
-              <span className="inline-block bg-[#FFC531] px-2.5 py-0.5 rounded-xl border-2 border-[#1A1A1A] -rotate-1">
-                clear, trusted
-              </span>{' '}
-              care workflows.
+            <h1 className="font-display text-4xl sm:text-5xl font-extrabold leading-[1.1] tracking-tight text-[#1A1A1A]">
+              Clinic appointments &amp; medical records, kept{' '}
+              <span className="underline decoration-[#FFC531] decoration-4 underline-offset-4">
+                simple and private
+              </span>
+              .
             </h1>
 
-            <p className="text-lg text-[#4A4A4A] max-w-xl leading-relaxed font-medium">
-              Patients manage their health profile, upload medical reports, and request doctor
-              appointments. Doctors review requests, unlock patient records only after acceptance,
-              and complete consultations with clinical notes.
+            <p className="text-base sm:text-lg text-[#4A4A4A] max-w-lg leading-relaxed">
+              Book specialists, upload lab reports, and keep your health profile locked until a
+              doctor accepts your visit.
             </p>
 
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link to={user ? '/dashboard' : '/auth?mode=register'}>
                 <Button size="lg" variant="primary">
-                  {user ? 'Open Dashboard' : 'Create Free Account'}
+                  {user ? 'Open Dashboard' : 'Get Started'}
                   <ArrowRight className="w-4 h-4" />
                 </Button>
               </Link>
               <a href="#doctors">
                 <Button size="lg" variant="secondary">
-                  Browse Specialists
+                  Find a Doctor
                 </Button>
               </a>
             </div>
-
-            <div className="flex flex-wrap items-center gap-6 pt-3 text-sm font-bold text-[#4A4A4A]">
-              <span className="inline-flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-[#0D9488]" />
-                Appointment-gated privacy
-              </span>
-              <span className="inline-flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#0D9488]" />
-                PDF/JPG/PNG reports up to 5 MB
-              </span>
-            </div>
           </div>
 
-          {/* Interactive Satik-inspired Preview Card */}
+          {/* Clean Preview Card */}
           <div className="lg:col-span-5">
             <Card elevated className="p-6 bg-[#FFF6E8]">
-              <div className="flex items-center justify-between pb-4 mb-4 border-b-2 border-[#1A1A1A]/15">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-[#0D9488] border-2 border-[#1A1A1A] flex items-center justify-center text-white">
+              <div className="flex items-center justify-between pb-4 border-b border-[#1A1A1A]/15">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-2xl bg-[#0D9488] border-[1.5px] border-[#1A1A1A] flex items-center justify-center text-white">
                     <Stethoscope className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-xs font-extrabold text-[#4A4A4A] uppercase">
-                      Live Care State
-                    </p>
-                    <p className="font-display font-bold text-[#1A1A1A]">Dr. Ananya Rao • Cardiology</p>
+                    <p className="font-display font-bold text-[#1A1A1A]">Dr. Ananya Rao</p>
+                    <p className="text-xs font-semibold text-[#4A4A4A]">Cardiology</p>
                   </div>
                 </div>
                 <Badge tone="ACCEPTED">ACCEPTED</Badge>
               </div>
 
-              <div className="space-y-3">
-                <div className="p-3.5 bg-white border-2 border-[#1A1A1A] rounded-2xl">
-                  <div className="flex items-center justify-between text-xs font-extrabold text-[#4A4A4A] mb-1">
-                    <span>PATIENT HEALTH PROFILE</span>
-                    <span className="inline-flex items-center gap-1 text-[#0D9488]">
-                      <Lock className="w-3 h-3" /> Unlocked on Accept
-                    </span>
-                  </div>
-                  <p className="text-sm font-bold text-[#1A1A1A]">
-                    Blood Group: <span className="text-[#0D9488]">O+</span> • Allergies: Penicillin
-                  </p>
+              <div className="py-4 space-y-3 text-sm">
+                <div className="flex items-center justify-between text-[#4A4A4A]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    <Lock className="w-3.5 h-3.5 text-[#0D9488]" /> Health profile access
+                  </span>
+                  <span className="font-bold text-[#1A1A1A]">Unlocked</span>
                 </div>
+                <div className="flex items-center justify-between text-[#4A4A4A]">
+                  <span className="inline-flex items-center gap-1.5 font-semibold">
+                    <CheckCircle2 className="w-3.5 h-3.5 text-[#0D9488]" /> Doctor notes
+                  </span>
+                  <span className="font-bold text-[#1A1A1A]">Added before complete</span>
+                </div>
+              </div>
 
-                <div className="p-3.5 bg-white border-2 border-[#1A1A1A] rounded-2xl">
-                  <p className="text-xs font-extrabold text-[#4A4A4A] mb-1">DOCTOR CONSULTATION NOTE</p>
-                  <p className="text-sm font-semibold text-[#1A1A1A]">
-                    “ECG normal; advised follow-up lipid panel in 2 weeks.”
-                  </p>
-                </div>
-
-                <div className="flex items-center justify-between pt-1">
-                  <div className="flex items-center gap-2">
-                    <Badge tone="REQUESTED">REQUESTED</Badge>
-                    <span className="text-xs font-extrabold">→</span>
-                    <Badge tone="COMPLETED">COMPLETED</Badge>
-                  </div>
-                  <span className="text-xs font-extrabold text-[#4A4A4A]">Resend Alerts On</span>
-                </div>
+              <div className="pt-3 border-t border-[#1A1A1A]/15 flex items-center justify-between text-xs font-bold text-[#4A4A4A]">
+                <span>REQUESTED → ACCEPTED → COMPLETED</span>
+                <span className="text-[#0D9488]">Resend alerts</span>
               </div>
             </Card>
           </div>
@@ -146,111 +114,96 @@ export function LandingPage() {
       </section>
 
       {/* How It Works */}
-      <section id="how-it-works" className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
-        <div className="mb-8">
-          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D9488]">
-            Simple 3-Step Workflow
-          </p>
-          <h2 className="font-display text-3xl sm:text-4xl font-extrabold text-[#1A1A1A] mt-1">
-            Built for both patients and doctors
-          </h2>
-        </div>
+      <section id="how-it-works" className="max-w-5xl mx-auto px-4 sm:px-6 py-12">
+        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] mb-8">
+          How CarePin works
+        </h2>
 
         <div className="grid md:grid-cols-3 gap-6">
-          <Card className="p-6 bg-white">
-            <div className="w-11 h-11 rounded-2xl bg-[#FFC531] border-2 border-[#1A1A1A] flex items-center justify-center font-display font-extrabold text-lg mb-4">
-              01
-            </div>
-            <h3 className="font-display text-xl font-bold mb-2">Profile & Reports</h3>
-            <p className="text-sm text-[#4A4A4A] leading-relaxed font-medium">
-              Patients maintain their DOB, blood group, and allergies, and securely upload PDF or
-              image lab reports (up to 5 MB) with clear titles.
-            </p>
-          </Card>
-
-          <Card className="p-6 bg-white">
-            <div className="w-11 h-11 rounded-2xl bg-[#6BCB77] border-2 border-[#1A1A1A] flex items-center justify-center font-display font-extrabold text-lg mb-4">
-              02
-            </div>
-            <h3 className="font-display text-xl font-bold mb-2">Request & Consent</h3>
-            <p className="text-sm text-[#4A4A4A] leading-relaxed font-medium">
-              Search specialists and request an appointment. Doctors receive an instant Resend email
-              and only unlock patient records once accepted.
-            </p>
-          </Card>
-
-          <Card className="p-6 bg-white">
-            <div className="w-11 h-11 rounded-2xl bg-[#4D96FF] text-white border-2 border-[#1A1A1A] flex items-center justify-center font-display font-extrabold text-lg mb-4">
-              03
-            </div>
-            <h3 className="font-display text-xl font-bold mb-2">Notes & Completion</h3>
-            <p className="text-sm text-[#4A4A4A] leading-relaxed font-medium">
-              Doctors record read-only clinical notes for the patient. Appointments can only be
-              marked COMPLETED once consultation notes are added.
-            </p>
-          </Card>
+          {[
+            {
+              step: '01',
+              color: 'bg-[#FFC531]',
+              title: 'Health Profile & Reports',
+              desc: 'Save your DOB, blood group, and allergies. Upload PDF or image reports up to 5 MB.',
+            },
+            {
+              step: '02',
+              color: 'bg-[#6BCB77]',
+              title: 'Request & Approval',
+              desc: 'Book a specialist by field. Your profile stays private until the doctor accepts.',
+            },
+            {
+              step: '03',
+              color: 'bg-[#4D96FF] text-white',
+              title: 'Notes & Completion',
+              desc: 'Doctors record read-only clinical notes before marking any visit completed.',
+            },
+          ].map((item) => (
+            <Card key={item.step} className="p-6">
+              <div
+                className={`w-9 h-9 rounded-xl ${item.color} border-[1.5px] border-[#1A1A1A] flex items-center justify-center font-display font-extrabold text-sm mb-4`}
+              >
+                {item.step}
+              </div>
+              <h3 className="font-display text-lg font-bold mb-1.5">{item.title}</h3>
+              <p className="text-sm text-[#4A4A4A] leading-relaxed">{item.desc}</p>
+            </Card>
+          ))}
         </div>
       </section>
 
-      {/* Live Doctor Directory */}
-      <section id="doctors" className="max-w-6xl mx-auto px-4 sm:px-6 pt-8">
+      {/* Doctor Directory */}
+      <section id="doctors" className="max-w-5xl mx-auto px-4 sm:px-6 pt-8">
         <Card className="p-6 sm:p-8 bg-[#FFF6E8]">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-6">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D9488]">
-                Doctor Directory
-              </p>
-              <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#1A1A1A] mt-1">
-                Search specialists by field
+              <h2 className="font-display text-2xl font-extrabold text-[#1A1A1A]">
+                Find a specialist
               </h2>
+              <p className="text-sm text-[#4A4A4A]">Search available doctors by specialization.</p>
             </div>
 
-            <form onSubmit={handleSearch} className="flex w-full md:w-auto gap-2">
-              <div className="relative flex-1 md:w-72">
+            <form onSubmit={handleSearch} className="flex w-full sm:w-auto gap-2">
+              <div className="relative flex-1 sm:w-64">
                 <Search className="w-4 h-4 text-[#4A4A4A] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={specialization}
                   onChange={(e) => setSpecialization(e.target.value)}
-                  placeholder="e.g. Cardiology, Dermatology..."
-                  className="w-full pl-10 pr-4 py-2.5 bg-white border-2 border-[#1A1A1A] rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
+                  placeholder="Cardiology, Pediatrics..."
+                  className="w-full pl-10 pr-3 py-2 bg-white border-[1.5px] border-[#1A1A1A] rounded-xl text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-[#0D9488]"
                 />
               </div>
-              <Button type="submit" variant="primary" disabled={searching}>
+              <Button type="submit" variant="primary" size="sm" disabled={searching}>
                 {searching ? 'Searching...' : 'Search'}
               </Button>
             </form>
           </div>
 
           {doctors.length === 0 ? (
-            <div className="p-8 text-center bg-white border-2 border-dashed border-[#1A1A1A]/30 rounded-2xl">
-              <CalendarCheck className="w-8 h-8 text-[#0D9488] mx-auto mb-2" />
-              <p className="font-bold text-[#1A1A1A]">
-                {searching
-                  ? 'Looking up specialists...'
-                  : 'No doctors match that specialization yet.'}
-              </p>
-              <p className="text-sm text-[#4A4A4A] mt-1">
-                Register a Doctor account from Get Started to populate the directory.
-              </p>
-            </div>
+            <p className="text-sm font-semibold text-[#4A4A4A] py-6 text-center bg-white rounded-2xl border border-[#1A1A1A]/15">
+              {searching ? 'Searching specialists...' : 'No doctors found for that specialization.'}
+            </p>
           ) : (
-            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="bg-white border-[1.5px] border-[#1A1A1A] rounded-2xl divide-y divide-[#1A1A1A]/10">
               {doctors.map((doc) => (
                 <div
                   key={doc.id}
-                  className="p-4 bg-white border-2 border-[#1A1A1A] rounded-2xl shadow-[3px_3px_0_#1A1A1A] flex flex-col justify-between gap-3"
+                  className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div>
-                    <Badge tone="DOCTOR">{doc.specialization}</Badge>
-                    <h3 className="font-display text-lg font-bold text-[#1A1A1A] mt-2.5">
-                      {doc.name}
-                    </h3>
-                    <p className="text-xs font-semibold text-[#4A4A4A]">{doc.email}</p>
+                    <div className="flex items-center gap-2.5">
+                      <h3 className="font-display font-bold text-base text-[#1A1A1A]">
+                        {doc.name}
+                      </h3>
+                      <Badge tone="DOCTOR">{doc.specialization}</Badge>
+                    </div>
+                    <p className="text-xs text-[#4A4A4A] mt-0.5">{doc.email}</p>
                   </div>
                   <Link to={user ? '/dashboard' : '/auth?mode=register'}>
-                    <Button variant="secondary" size="sm" className="w-full">
-                      Book Appointment
+                    <Button variant="secondary" size="sm">
+                      Book Visit
                     </Button>
                   </Link>
                 </div>

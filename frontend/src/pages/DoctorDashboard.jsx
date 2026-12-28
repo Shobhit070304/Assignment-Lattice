@@ -26,7 +26,6 @@ export function DoctorDashboard({ notify }) {
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [loading, setLoading] = useState(true);
 
-  // Patient Profile + Reports Modal
   const [patientModal, setPatientModal] = useState({
     open: false,
     profile: null,
@@ -34,7 +33,6 @@ export function DoctorDashboard({ notify }) {
     loading: false,
   });
 
-  // Doctor Notes & Completion Modal
   const [notesModal, setNotesModal] = useState({
     open: false,
     appointment: null,
@@ -163,71 +161,54 @@ export function DoctorDashboard({ notify }) {
   const completedCount = appointments.filter((a) => a.status === 'COMPLETED').length;
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-8">
-      {/* Doctor Header & Stats */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+      {/* Clean Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2">
-            <Badge tone="DOCTOR">DOCTOR PORTAL</Badge>
-            {user?.specialization && <Badge tone="NEUTRAL">{user.specialization}</Badge>}
-          </div>
-          <h1 className="font-display text-3xl font-extrabold text-[#1A1A1A] mt-2">
+          <p className="text-xs font-extrabold uppercase tracking-wider text-[#0D9488]">
+            Doctor Portal {user?.specialization ? `· ${user.specialization}` : ''}
+          </p>
+          <h1 className="font-display text-3xl font-extrabold text-[#1A1A1A] mt-1">
             {user?.name}
           </h1>
-          <p className="text-sm text-[#4A4A4A]">
-            Review appointment requests, inspect authorized patient profiles, and record notes.
+          <p className="text-sm text-[#4A4A4A] mt-1">
+            {requestedCount} pending · {acceptedCount} active · {completedCount} completed
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-3">
-          <div className="px-4 py-2.5 bg-[#FFC531]/30 border-2 border-[#1A1A1A] rounded-2xl shadow-[3px_3px_0_#1A1A1A]">
-            <p className="text-[11px] font-extrabold text-[#4A4A4A] uppercase">Pending</p>
-            <p className="font-display text-xl font-extrabold">{requestedCount}</p>
-          </div>
-          <div className="px-4 py-2.5 bg-[#6BCB77]/35 border-2 border-[#1A1A1A] rounded-2xl shadow-[3px_3px_0_#1A1A1A]">
-            <p className="text-[11px] font-extrabold text-[#4A4A4A] uppercase">Accepted</p>
-            <p className="font-display text-xl font-extrabold">{acceptedCount}</p>
-          </div>
-          <div className="px-4 py-2.5 bg-[#4D96FF]/25 border-2 border-[#1A1A1A] rounded-2xl shadow-[3px_3px_0_#1A1A1A]">
-            <p className="text-[11px] font-extrabold text-[#4A4A4A] uppercase">Completed</p>
-            <p className="font-display text-xl font-extrabold">{completedCount}</p>
-          </div>
+        <div className="flex flex-wrap gap-1.5">
+          {STATUS_TABS.map((tab) => (
+            <button
+              key={tab}
+              type="button"
+              onClick={() => setStatusFilter(tab)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
+                statusFilter === tab
+                  ? 'bg-[#1A1A1A] text-white'
+                  : 'bg-[#FFF6E8] text-[#4A4A4A] hover:text-[#1A1A1A]'
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
         </div>
       </div>
 
       {/* Appointment Queue */}
-      <Card className="p-6">
+      <Card className="p-6 sm:p-8">
         <CardHeader
-          title="Appointment Requests & Schedule"
+          title="Appointments"
           subtitle="Patient health records unlock automatically once you accept an appointment."
-          action={
-            <div className="flex flex-wrap gap-1.5">
-              {STATUS_TABS.map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setStatusFilter(tab)}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border-2 border-[#1A1A1A] cursor-pointer transition-colors ${
-                    statusFilter === tab
-                      ? 'bg-[#1A1A1A] text-white'
-                      : 'bg-[#FFFBF2] text-[#1A1A1A] hover:bg-[#FFC531]'
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-          }
         />
 
         {loading ? (
-          <p className="text-sm font-bold text-[#4A4A4A]">Loading appointments...</p>
+          <p className="text-sm font-semibold text-[#4A4A4A]">Loading appointments...</p>
         ) : filteredAppointments.length === 0 ? (
-          <div className="p-8 text-center bg-[#FFFBF2] border-2 border-dashed border-[#1A1A1A]/30 rounded-2xl">
-            <p className="font-bold text-[#1A1A1A]">No appointments in this view.</p>
+          <div className="py-12 text-center bg-[#FFFBF2] rounded-2xl border border-dashed border-[#1A1A1A]/25">
+            <p className="font-bold text-[#1A1A1A]">No appointments in this view</p>
           </div>
         ) : (
-          <div className="space-y-4">
+          <div className="divide-y divide-[#1A1A1A]/10">
             {filteredAppointments.map((appt) => {
               const hasAccess = appt.status === 'ACCEPTED' || appt.status === 'COMPLETED';
               const hasNotes = Number(appt.noteCount || 0) > 0;
@@ -235,24 +216,24 @@ export function DoctorDashboard({ notify }) {
               return (
                 <div
                   key={appt.id}
-                  className="p-4 sm:p-5 bg-[#FFFBF2] border-2 border-[#1A1A1A] rounded-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                  className="py-5 first:pt-0 last:pb-0 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
                 >
-                  <div className="space-y-1.5">
+                  <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-display font-bold text-lg text-[#1A1A1A]">
+                      <span className="font-display font-bold text-base text-[#1A1A1A]">
                         {appt.patientName}
                       </span>
                       <Badge tone={appt.status}>{appt.status}</Badge>
                       {!hasAccess && (
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-[#4A4A4A]">
-                          <Lock className="w-3.5 h-3.5" /> Profile locked until accepted
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#4A4A4A]">
+                          <Lock className="w-3 h-3" /> Profile locked
                         </span>
                       )}
                     </div>
-                    <p className="text-xs font-bold text-[#4A4A4A]">
-                      {appt.patientEmail} • {new Date(appt.appointmentDate).toLocaleString()}
+                    <p className="text-xs font-semibold text-[#4A4A4A]">
+                      {appt.patientEmail} · {new Date(appt.appointmentDate).toLocaleString()}
                     </p>
-                    <p className="text-sm font-semibold text-[#1A1A1A]">Reason: {appt.reason}</p>
+                    <p className="text-sm text-[#1A1A1A]">{appt.reason}</p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -282,7 +263,7 @@ export function DoctorDashboard({ notify }) {
                           size="sm"
                           onClick={() => openPatientModal(appt.patientId)}
                         >
-                          <UserCheck className="w-4 h-4" /> Profile & Reports
+                          <UserCheck className="w-4 h-4" /> Profile &amp; Reports
                         </Button>
                         <Button
                           variant="secondary"
@@ -317,24 +298,24 @@ export function DoctorDashboard({ notify }) {
         )}
       </Card>
 
-      {/* Patient Profile & Medical Reports Modal */}
+      {/* Modal: Patient Profile & Medical Reports */}
       <Modal
         open={patientModal.open}
         onClose={() => setPatientModal({ open: false, profile: null, reports: [], loading: false })}
-        title="Authorized Patient Record"
-        subtitle="Accessible because you have an ACCEPTED or COMPLETED appointment."
+        title="Patient Health Record"
+        subtitle="Unlocked via accepted/completed appointment."
       >
         {patientModal.loading ? (
-          <p className="text-sm font-bold">Loading patient record...</p>
+          <p className="text-sm font-semibold">Loading patient record...</p>
         ) : patientModal.profile ? (
           <div className="space-y-5">
-            <div className="p-4 bg-white border-2 border-[#1A1A1A] rounded-2xl grid sm:grid-cols-2 gap-3 text-sm">
+            <div className="p-4 bg-white border border-[#1A1A1A]/20 rounded-2xl grid sm:grid-cols-2 gap-3 text-sm">
               <div>
-                <p className="text-xs font-extrabold text-[#4A4A4A] uppercase">Patient Name</p>
+                <p className="text-xs font-bold text-[#4A4A4A] uppercase">Name</p>
                 <p className="font-bold">{patientModal.profile.name}</p>
               </div>
               <div>
-                <p className="text-xs font-extrabold text-[#4A4A4A] uppercase">Date of Birth</p>
+                <p className="text-xs font-bold text-[#4A4A4A] uppercase">Date of Birth</p>
                 <p className="font-bold">
                   {patientModal.profile.dateOfBirth
                     ? String(patientModal.profile.dateOfBirth).slice(0, 10)
@@ -342,36 +323,34 @@ export function DoctorDashboard({ notify }) {
                 </p>
               </div>
               <div>
-                <p className="text-xs font-extrabold text-[#4A4A4A] uppercase">Blood Group</p>
+                <p className="text-xs font-bold text-[#4A4A4A] uppercase">Blood Group</p>
                 <p className="font-bold text-[#0D9488]">
                   {patientModal.profile.bloodGroup || 'Not provided'}
                 </p>
               </div>
               <div>
-                <p className="text-xs font-extrabold text-[#4A4A4A] uppercase">Allergies</p>
+                <p className="text-xs font-bold text-[#4A4A4A] uppercase">Allergies</p>
                 <p className="font-bold">{patientModal.profile.allergies || 'None listed'}</p>
               </div>
             </div>
 
             <div>
               <h4 className="font-display font-bold text-base mb-2.5 flex items-center gap-2">
-                <FileText className="w-4 h-4 text-[#0D9488]" /> Uploaded Medical Reports
+                <FileText className="w-4 h-4 text-[#0D9488]" /> Medical Reports
               </h4>
               {patientModal.reports.length === 0 ? (
-                <p className="text-sm font-semibold text-[#4A4A4A]">
-                  Patient has not uploaded any reports.
-                </p>
+                <p className="text-sm text-[#4A4A4A]">Patient has not uploaded any reports.</p>
               ) : (
-                <div className="space-y-2">
+                <div className="divide-y divide-[#1A1A1A]/10 bg-white border border-[#1A1A1A]/20 rounded-2xl px-4">
                   {patientModal.reports.map((report) => (
                     <div
                       key={report.id}
-                      className="p-3 bg-white border-2 border-[#1A1A1A] rounded-2xl flex items-center justify-between gap-3"
+                      className="py-3 flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
                         <p className="font-bold text-sm truncate">{report.title}</p>
                         <p className="text-xs text-[#4A4A4A] truncate">
-                          {report.originalFilename} • {(report.fileSize / 1024).toFixed(0)} KB
+                          {report.originalFilename} · {(report.fileSize / 1024).toFixed(0)} KB
                         </p>
                       </div>
                       <Button
@@ -390,14 +369,14 @@ export function DoctorDashboard({ notify }) {
         ) : null}
       </Modal>
 
-      {/* Doctor Notes & Completion Modal */}
+      {/* Modal: Consultation Notes & Completion */}
       <Modal
         open={notesModal.open}
         onClose={() => setNotesModal({ open: false, appointment: null, notes: [] })}
         title="Consultation Notes"
         subtitle={
           notesModal.appointment
-            ? `Patient: ${notesModal.appointment.patientName} • Status: ${notesModal.appointment.status}`
+            ? `Patient: ${notesModal.appointment.patientName} · ${notesModal.appointment.status}`
             : ''
         }
       >
@@ -428,30 +407,28 @@ export function DoctorDashboard({ notify }) {
             </div>
           </form>
 
-          <div className="space-y-2.5 pt-3 border-t-2 border-[#1A1A1A]/15">
+          <div className="space-y-2.5 pt-3 border-t border-[#1A1A1A]/15">
             {notesModal.notes.length === 0 ? (
-              <p className="text-sm font-semibold text-[#4A4A4A]">
+              <p className="text-sm text-[#4A4A4A]">
                 Add at least one note above before marking this appointment COMPLETED.
               </p>
             ) : (
               notesModal.notes.map((n) => (
-                <div key={n.id} className="p-3.5 bg-white border-2 border-[#1A1A1A] rounded-2xl">
-                  <div className="flex items-center justify-between text-xs font-extrabold text-[#4A4A4A] mb-1">
+                <div key={n.id} className="p-3.5 bg-white border border-[#1A1A1A]/20 rounded-2xl">
+                  <div className="flex items-center justify-between text-xs font-bold text-[#4A4A4A] mb-1">
                     <span>{new Date(n.createdAt).toLocaleString()}</span>
                     {notesModal.appointment?.status !== 'COMPLETED' && (
                       <button
                         type="button"
                         onClick={() => handleDeleteNote(n.id)}
-                        className="p-1 rounded-lg hover:bg-[#FF6B6B] cursor-pointer"
+                        className="p-1 rounded-lg hover:bg-[#FF6B6B]/20 text-[#DC2626] cursor-pointer"
                         title="Delete note"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     )}
                   </div>
-                  <p className="text-sm font-semibold text-[#1A1A1A] whitespace-pre-wrap">
-                    {n.note}
-                  </p>
+                  <p className="text-sm text-[#1A1A1A] whitespace-pre-wrap">{n.note}</p>
                 </div>
               ))
             )}
