@@ -78,6 +78,6 @@ async function seedDoctors() {
 }
 
 seedDoctors().catch((err) => {
-  console.error('Seed failed:', err.message);
+  console.error('Seed failed:', err.message || err.code || err);
   process.exit(1);
 });

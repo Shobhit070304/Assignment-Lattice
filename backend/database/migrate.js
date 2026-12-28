@@ -28,6 +28,6 @@ async function runMigration() {
 }
 
 runMigration().catch((err) => {
-  console.error('Migration failed:', err.message);
+  console.error('Migration failed:', err.message || err.code || err);
   process.exit(1);
 });
