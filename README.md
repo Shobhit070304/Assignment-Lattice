@@ -88,23 +88,18 @@ This starts:
 
 ## Option 2: Local Development Setup
 
-### 1. Database Setup (MySQL 8.0+)
+### 1. Database Setup (Neon PostgreSQL)
 
-Import `backend/database/schema.sql` directly into MySQL:
-
-```bash
-mysql -u root -p < backend/database/schema.sql
-```
-
-Or configure `backend/.env` first and run the Node migration + seed scripts:
+Copy `backend/.env.example` to `backend/.env`, set your Neon `DATABASE_URL` (`postgresql://...`), `JWT_SECRET`, and `RESEND_API_KEY`, then run:
 
 ```bash
 cd backend
-cp .env.example .env
-# Edit backend/.env with your MySQL credentials, JWT_SECRET, and RESEND_API_KEY
+npm install
 npm run migrate
 npm run seed
 ```
+
+*(Note: [backend/database/schema.pg.sql](backend/database/schema.pg.sql) is used for Neon PostgreSQL; [backend/database/schema.sql](backend/database/schema.sql) and [docker-compose.yml](docker-compose.yml) remain configured for MySQL Docker deployment.)*
 
 ### Seeded Demo Doctors
 

@@ -9,12 +9,15 @@ const VALID_BLOOD_GROUPS = new Set(['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 
  */
 async function getMyProfile(req, res, next) {
   try {
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT u.id, u.name, u.email,
-              p.date_of_birth AS dateOfBirth, p.blood_group AS bloodGroup, p.allergies, p.updated_at AS updatedAt
+              TO_CHAR(p.date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
+              p.blood_group AS "bloodGroup",
+              p.allergies,
+              p.updated_at AS "updatedAt"
        FROM users u
        LEFT JOIN patient_profiles p ON p.user_id = u.id
-       WHERE u.id = ? AND u.role = 'PATIENT'`,
+       WHERE u.id = $1 AND u.role = 'PATIENT'`,
       [req.user.id]
     );
 
@@ -58,20 +61,24 @@ async function updateMyProfile(req, res, next) {
 
     await pool.query(
       `INSERT INTO patient_profiles (user_id, date_of_birth, blood_group, allergies)
-       VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE
-         date_of_birth = VALUES(date_of_birth),
-         blood_group = VALUES(blood_group),
-         allergies = VALUES(allergies)`,
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (user_id) DO UPDATE SET
+         date_of_birth = EXCLUDED.date_of_birth,
+         blood_group = EXCLUDED.blood_group,
+         allergies = EXCLUDED.allergies,
+         updated_at = NOW()`,
       [req.user.id, normalizedDob, normalizedBlood, normalizedAllergies]
     );
 
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT u.id, u.name, u.email,
-              p.date_of_birth AS dateOfBirth, p.blood_group AS bloodGroup, p.allergies, p.updated_at AS updatedAt
+              TO_CHAR(p.date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
+              p.blood_group AS "bloodGroup",
+              p.allergies,
+              p.updated_at AS "updatedAt"
        FROM users u
        LEFT JOIN patient_profiles p ON p.user_id = u.id
-       WHERE u.id = ?`,
+       WHERE u.id = $1`,
       [req.user.id]
     );
 
@@ -103,9 +110,9 @@ async function getPatientProfileById(req, res, next) {
 
     if (req.user.role === 'DOCTOR') {
       // Enforce strict doctor access rule: at least one ACCEPTED or COMPLETED appointment
-      const [authorizedAppts] = await pool.query(
+      const { rows: authorizedAppts } = await pool.query(
         `SELECT id FROM appointments
-         WHERE doctor_id = ? AND patient_id = ? AND status IN ('ACCEPTED', 'COMPLETED')
+         WHERE doctor_id = $1 AND patient_id = $2 AND status IN ('ACCEPTED', 'COMPLETED')
          LIMIT 1`,
         [req.user.id, patientId]
       );
@@ -120,12 +127,15 @@ async function getPatientProfileById(req, res, next) {
       }
     }
 
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT u.id, u.name, u.email,
-              p.date_of_birth AS dateOfBirth, p.blood_group AS bloodGroup, p.allergies, p.updated_at AS updatedAt
+              TO_CHAR(p.date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
+              p.blood_group AS "bloodGroup",
+              p.allergies,
+              p.updated_at AS "updatedAt"
        FROM users u
        LEFT JOIN patient_profiles p ON p.user_id = u.id
-       WHERE u.id = ? AND u.role = 'PATIENT'`,
+       WHERE u.id = $1 AND u.role = 'PATIENT'`,
       [patientId]
     );
 

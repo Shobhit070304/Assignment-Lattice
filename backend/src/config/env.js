@@ -2,37 +2,39 @@ const path = require('path');
 require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
 
 /**
- * Parses an optional DATABASE_URL (mysql://user:pass@host:port/db?ssl-mode=REQUIRED)
- * while falling back to discrete DB_* environment variables.
+ * Builds PostgreSQL connection config from DATABASE_URL (e.g. Neon) or discrete env vars.
  */
 function parseDbConfig() {
-  const urlString = process.env.DATABASE_URL || process.env.DB_URL || '';
-  if (urlString) {
-    const parsed = new URL(urlString);
-    const sslParam = parsed.searchParams.get('ssl-mode') || parsed.searchParams.get('ssl');
-    const useSsl =
-      process.env.DB_SSL === 'true' ||
-      (sslParam && sslParam.toLowerCase() !== 'disabled' && sslParam.toLowerCase() !== 'false');
+  const connectionString = process.env.DATABASE_URL || process.env.DB_URL || '';
+  if (connectionString) {
+    const parsed = new URL(connectionString);
+    const isLocal = ['localhost', '127.0.0.1'].includes(parsed.hostname);
+    const useSsl = process.env.DB_SSL === 'true' || !isLocal;
 
     return {
+      connectionString,
       host: parsed.hostname,
-      port: Number(parsed.port || 3306),
-      user: decodeURIComponent(parsed.username),
-      password: decodeURIComponent(parsed.password),
-      database: parsed.pathname.replace(/^\//, '') || 'clinic_management',
-      ssl: useSsl ? { rejectUnauthorized: false } : undefined,
-      allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL !== 'false',
+      port: Number(parsed.port || 5432),
+      database: parsed.pathname.replace(/^\//, '') || 'neondb',
+      ssl: useSsl ? { rejectUnauthorized: false } : false,
     };
   }
 
+  const host = process.env.PGHOST || process.env.DB_HOST || 'localhost';
+  const port = Number(process.env.PGPORT || process.env.DB_PORT || 5432);
+  const user = process.env.PGUSER || process.env.DB_USER || 'postgres';
+  const password = process.env.PGPASSWORD || process.env.DB_PASSWORD || '';
+  const database = process.env.PGDATABASE || process.env.DB_NAME || 'clinic_management';
+  const isLocal = ['localhost', '127.0.0.1'].includes(host);
+  const useSsl = process.env.DB_SSL === 'true' || !isLocal;
+
   return {
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'clinic_management',
-    ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
-    allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL !== 'false',
+    host,
+    port,
+    user,
+    password,
+    database,
+    ssl: useSsl ? { rejectUnauthorized: false } : false,
   };
 }
 

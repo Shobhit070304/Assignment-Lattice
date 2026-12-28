@@ -4,14 +4,14 @@ const pool = require('./config/db');
 
 async function startServer() {
   try {
-    // Verify MySQL connectivity before accepting traffic
+    // Verify PostgreSQL connectivity before accepting traffic
     await pool.query('SELECT 1');
     console.log(
-      `[${new Date().toISOString()}] MySQL connected (${config.db.host}:${config.db.port}/${config.db.database}, ssl=${Boolean(config.db.ssl)}).`
+      `[${new Date().toISOString()}] Neon/PostgreSQL connected (${config.db.host}:${config.db.port}/${config.db.database}, ssl=${Boolean(config.db.ssl)}).`
     );
   } catch (err) {
     console.warn(
-      `[${new Date().toISOString()}] Warning: Could not verify MySQL connection at startup:`,
+      `[${new Date().toISOString()}] Warning: Could not verify PostgreSQL connection at startup:`,
       err.message || err.code || err
     );
   }

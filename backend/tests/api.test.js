@@ -70,7 +70,7 @@ test('PUT and DELETE /api/notes/:noteId block PATIENT role with 403', async () =
 
 test('GET /api/patients/:patientId denies DOCTOR without ACCEPTED or COMPLETED appointment', async () => {
   const originalQuery = pool.query.bind(pool);
-  pool.query = async () => [[]];
+  pool.query = async () => ({ rows: [] });
 
   try {
     const res = await request(app)
@@ -89,19 +89,21 @@ test('PATCH /api/appointments/:id/status blocks COMPLETED if doctor has not adde
   pool.query = async () => {
     callIndex += 1;
     if (callIndex === 1) {
-      return [[{
-        id: 10,
-        patient_id: 2,
-        doctor_id: 1,
-        appointment_date: '2026-12-30 10:30:00',
-        status: 'ACCEPTED',
-        patientName: 'Rohan Verma',
-        patientEmail: 'patient@clinic.test',
-        doctorName: 'Dr. Ananya Rao',
-        doctorEmail: 'doctor@clinic.test',
-      }]];
+      return {
+        rows: [{
+          id: 10,
+          patient_id: 2,
+          doctor_id: 1,
+          appointment_date: '2026-12-30T10:30:00Z',
+          status: 'ACCEPTED',
+          patientName: 'Rohan Verma',
+          patientEmail: 'patient@clinic.test',
+          doctorName: 'Dr. Ananya Rao',
+          doctorEmail: 'doctor@clinic.test',
+        }],
+      };
     }
-    return [[{ count: 0 }]];
+    return { rows: [{ count: 0 }] };
   };
 
   try {

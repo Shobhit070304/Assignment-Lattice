@@ -11,7 +11,7 @@ async function searchDoctors(req, res, next) {
       : '';
 
     let query = `
-      SELECT u.id, u.name, u.email, d.specialization, u.created_at AS createdAt
+      SELECT u.id, u.name, u.email, d.specialization, u.created_at AS "createdAt"
       FROM users u
       INNER JOIN doctor_profiles d ON d.user_id = u.id
       WHERE u.role = 'DOCTOR'
@@ -19,13 +19,13 @@ async function searchDoctors(req, res, next) {
     const params = [];
 
     if (specialization) {
-      query += ' AND LOWER(d.specialization) LIKE LOWER(?)';
+      query += ' AND d.specialization ILIKE $1';
       params.push(`%${specialization}%`);
     }
 
     query += ' ORDER BY u.name ASC';
 
-    const [doctors] = await pool.query(query, params);
+    const { rows: doctors } = await pool.query(query, params);
     return res.json({ success: true, doctors });
   } catch (err) {
     return next(err);

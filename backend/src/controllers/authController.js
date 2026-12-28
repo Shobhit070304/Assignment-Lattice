@@ -48,31 +48,31 @@ async function register(req, res, next) {
   const cleanName = String(name).trim();
   const cleanSpec = specialization ? String(specialization).trim() : null;
 
-  const connection = await pool.getConnection();
+  const client = await pool.connect();
   try {
-    await connection.beginTransaction();
+    await client.query('BEGIN');
 
-    const [existing] = await connection.query('SELECT id FROM users WHERE email = ?', [cleanEmail]);
-    if (existing.length > 0) {
-      await connection.rollback();
+    const existing = await client.query('SELECT id FROM users WHERE email = $1', [cleanEmail]);
+    if (existing.rows.length > 0) {
+      await client.query('ROLLBACK');
       return next(new AppError('An account with this email already exists.', 409));
     }
 
     const passwordHash = await bcrypt.hash(String(password), 10);
-    const [userResult] = await connection.query(
-      'INSERT INTO users (name, email, password_hash, role) VALUES (?, ?, ?, ?)',
+    const userResult = await client.query(
+      'INSERT INTO users (name, email, password_hash, role) VALUES ($1, $2, $3, $4) RETURNING id',
       [cleanName, cleanEmail, passwordHash, normalizedRole]
     );
-    const userId = userResult.insertId;
+    const userId = userResult.rows[0].id;
 
     if (normalizedRole === 'DOCTOR') {
-      await connection.query(
-        'INSERT INTO doctor_profiles (user_id, specialization) VALUES (?, ?)',
+      await client.query(
+        'INSERT INTO doctor_profiles (user_id, specialization) VALUES ($1, $2)',
         [userId, cleanSpec]
       );
     } else {
-      await connection.query(
-        'INSERT INTO patient_profiles (user_id, date_of_birth, blood_group, allergies) VALUES (?, ?, ?, ?)',
+      await client.query(
+        'INSERT INTO patient_profiles (user_id, date_of_birth, blood_group, allergies) VALUES ($1, $2, $3, $4)',
         [
           userId,
           dateOfBirth || null,
@@ -82,7 +82,7 @@ async function register(req, res, next) {
       );
     }
 
-    await connection.commit();
+    await client.query('COMMIT');
 
     const user = {
       id: userId,
@@ -109,10 +109,10 @@ async function register(req, res, next) {
       user,
     });
   } catch (err) {
-    await connection.rollback();
+    await client.query('ROLLBACK');
     return next(err);
   } finally {
-    connection.release();
+    client.release();
   }
 }
 
@@ -128,11 +128,11 @@ async function login(req, res, next) {
     }
 
     const cleanEmail = String(email).trim().toLowerCase();
-    const [rows] = await pool.query(
+    const { rows } = await pool.query(
       `SELECT u.id, u.name, u.email, u.password_hash, u.role, d.specialization
        FROM users u
        LEFT JOIN doctor_profiles d ON d.user_id = u.id
-       WHERE u.email = ?`,
+       WHERE u.email = $1`,
       [cleanEmail]
     );
 
@@ -173,14 +173,16 @@ async function login(req, res, next) {
  */
 async function getMe(req, res, next) {
   try {
-    const [rows] = await pool.query(
-      `SELECT u.id, u.name, u.email, u.role, u.created_at,
+    const { rows } = await pool.query(
+      `SELECT u.id, u.name, u.email, u.role, u.created_at AS "createdAt",
               d.specialization,
-              p.date_of_birth AS dateOfBirth, p.blood_group AS bloodGroup, p.allergies
+              TO_CHAR(p.date_of_birth, 'YYYY-MM-DD') AS "dateOfBirth",
+              p.blood_group AS "bloodGroup",
+              p.allergies
        FROM users u
        LEFT JOIN doctor_profiles d ON d.user_id = u.id
        LEFT JOIN patient_profiles p ON p.user_id = u.id
-       WHERE u.id = ?`,
+       WHERE u.id = $1`,
       [req.user.id]
     );
 
@@ -194,7 +196,7 @@ async function getMe(req, res, next) {
       name: row.name,
       email: row.email,
       role: row.role,
-      createdAt: row.created_at,
+      createdAt: row.createdAt,
       ...(row.role === 'DOCTOR'
         ? { specialization: row.specialization }
         : {

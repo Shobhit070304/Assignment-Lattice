@@ -8,9 +8,9 @@ const AppError = require('../utils/AppError');
  * Checks whether a doctor has an ACCEPTED or COMPLETED appointment with the given patient.
  */
 async function doctorHasPatientAccess(doctorId, patientId) {
-  const [rows] = await pool.query(
+  const { rows } = await pool.query(
     `SELECT id FROM appointments
-     WHERE doctor_id = ? AND patient_id = ? AND status IN ('ACCEPTED', 'COMPLETED')
+     WHERE doctor_id = $1 AND patient_id = $2 AND status IN ('ACCEPTED', 'COMPLETED')
      LIMIT 1`,
     [doctorId, patientId]
   );
@@ -34,10 +34,14 @@ async function uploadMedicalReport(req, res, next) {
       return next(new AppError('Report title is required.', 400));
     }
 
-    const [result] = await pool.query(
+    const { rows } = await pool.query(
       `INSERT INTO medical_reports
        (patient_id, title, original_filename, stored_filename, mime_type, file_size)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING id, patient_id AS "patientId", title,
+                 original_filename AS "originalFilename",
+                 mime_type AS "mimeType", file_size AS "fileSize",
+                 created_at AS "createdAt"`,
       [
         req.user.id,
         title.slice(0, 200),
@@ -46,16 +50,6 @@ async function uploadMedicalReport(req, res, next) {
         req.file.mimetype,
         req.file.size,
       ]
-    );
-
-    const [rows] = await pool.query(
-      `SELECT id, patient_id AS patientId, title,
-              original_filename AS originalFilename,
-              mime_type AS mimeType, file_size AS fileSize,
-              created_at AS createdAt
-       FROM medical_reports
-       WHERE id = ?`,
-      [result.insertId]
     );
 
     return res.status(201).json({
@@ -97,13 +91,13 @@ async function listMedicalReports(req, res, next) {
       targetPatientId = requestedPatientId;
     }
 
-    const [reports] = await pool.query(
-      `SELECT id, patient_id AS patientId, title,
-              original_filename AS originalFilename,
-              mime_type AS mimeType, file_size AS fileSize,
-              created_at AS createdAt
+    const { rows: reports } = await pool.query(
+      `SELECT id, patient_id AS "patientId", title,
+              original_filename AS "originalFilename",
+              mime_type AS "mimeType", file_size AS "fileSize",
+              created_at AS "createdAt"
        FROM medical_reports
-       WHERE patient_id = ?
+       WHERE patient_id = $1
        ORDER BY created_at DESC`,
       [targetPatientId]
     );
@@ -125,7 +119,7 @@ async function downloadMedicalReport(req, res, next) {
       return next(new AppError('Invalid report ID.', 400));
     }
 
-    const [rows] = await pool.query('SELECT * FROM medical_reports WHERE id = ?', [reportId]);
+    const { rows } = await pool.query('SELECT * FROM medical_reports WHERE id = $1', [reportId]);
     if (rows.length === 0) {
       return next(new AppError('Medical report not found.', 404));
     }
@@ -171,7 +165,7 @@ async function deleteMedicalReport(req, res, next) {
       return next(new AppError('Invalid report ID.', 400));
     }
 
-    const [rows] = await pool.query('SELECT * FROM medical_reports WHERE id = ?', [reportId]);
+    const { rows } = await pool.query('SELECT * FROM medical_reports WHERE id = $1', [reportId]);
     if (rows.length === 0) {
       return next(new AppError('Medical report not found.', 404));
     }
@@ -181,7 +175,7 @@ async function deleteMedicalReport(req, res, next) {
       return next(new AppError('You can only delete your own medical reports.', 403));
     }
 
-    await pool.query('DELETE FROM medical_reports WHERE id = ?', [reportId]);
+    await pool.query('DELETE FROM medical_reports WHERE id = $1', [reportId]);
 
     const safeName = path.basename(report.stored_filename);
     const filePath = path.resolve(config.upload.dir, safeName);

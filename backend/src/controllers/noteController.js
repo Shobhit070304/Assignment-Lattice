@@ -17,7 +17,7 @@ async function addDoctorNote(req, res, next) {
       return next(new AppError('Note content is required.', 400));
     }
 
-    const [apptRows] = await pool.query('SELECT * FROM appointments WHERE id = ?', [appointmentId]);
+    const { rows: apptRows } = await pool.query('SELECT * FROM appointments WHERE id = $1', [appointmentId]);
     if (apptRows.length === 0) {
       return next(new AppError('Appointment not found.', 404));
     }
@@ -33,19 +33,19 @@ async function addDoctorNote(req, res, next) {
       );
     }
 
-    const [result] = await pool.query(
-      'INSERT INTO doctor_notes (appointment_id, doctor_id, note) VALUES (?, ?, ?)',
+    const inserted = await pool.query(
+      'INSERT INTO doctor_notes (appointment_id, doctor_id, note) VALUES ($1, $2, $3) RETURNING id',
       [appointmentId, req.user.id, noteText]
     );
 
-    const [rows] = await pool.query(
-      `SELECT dn.id, dn.appointment_id AS appointmentId, dn.doctor_id AS doctorId,
-              dn.note, dn.created_at AS createdAt, dn.updated_at AS updatedAt,
-              u.name AS doctorName
+    const { rows } = await pool.query(
+      `SELECT dn.id, dn.appointment_id AS "appointmentId", dn.doctor_id AS "doctorId",
+              dn.note, dn.created_at AS "createdAt", dn.updated_at AS "updatedAt",
+              u.name AS "doctorName"
        FROM doctor_notes dn
        INNER JOIN users u ON u.id = dn.doctor_id
-       WHERE dn.id = ?`,
-      [result.insertId]
+       WHERE dn.id = $1`,
+      [inserted.rows[0].id]
     );
 
     return res.status(201).json({
@@ -69,7 +69,7 @@ async function getAppointmentNotes(req, res, next) {
       return next(new AppError('Invalid appointment ID.', 400));
     }
 
-    const [apptRows] = await pool.query('SELECT * FROM appointments WHERE id = ?', [appointmentId]);
+    const { rows: apptRows } = await pool.query('SELECT * FROM appointments WHERE id = $1', [appointmentId]);
     if (apptRows.length === 0) {
       return next(new AppError('Appointment not found.', 404));
     }
@@ -82,13 +82,13 @@ async function getAppointmentNotes(req, res, next) {
       return next(new AppError('You are not authorized to view notes for this appointment.', 403));
     }
 
-    const [notes] = await pool.query(
-      `SELECT dn.id, dn.appointment_id AS appointmentId, dn.doctor_id AS doctorId,
-              dn.note, dn.created_at AS createdAt, dn.updated_at AS updatedAt,
-              u.name AS doctorName
+    const { rows: notes } = await pool.query(
+      `SELECT dn.id, dn.appointment_id AS "appointmentId", dn.doctor_id AS "doctorId",
+              dn.note, dn.created_at AS "createdAt", dn.updated_at AS "updatedAt",
+              u.name AS "doctorName"
        FROM doctor_notes dn
        INNER JOIN users u ON u.id = dn.doctor_id
-       WHERE dn.appointment_id = ?
+       WHERE dn.appointment_id = $1
        ORDER BY dn.created_at ASC`,
       [appointmentId]
     );
@@ -115,7 +115,7 @@ async function updateDoctorNote(req, res, next) {
       return next(new AppError('Note content is required.', 400));
     }
 
-    const [rows] = await pool.query('SELECT * FROM doctor_notes WHERE id = ?', [noteId]);
+    const { rows } = await pool.query('SELECT * FROM doctor_notes WHERE id = $1', [noteId]);
     if (rows.length === 0) {
       return next(new AppError('Doctor note not found.', 404));
     }
@@ -124,15 +124,18 @@ async function updateDoctorNote(req, res, next) {
       return next(new AppError('Only the authoring doctor can edit this note.', 403));
     }
 
-    await pool.query('UPDATE doctor_notes SET note = ? WHERE id = ?', [noteText, noteId]);
+    await pool.query(
+      'UPDATE doctor_notes SET note = $1, updated_at = NOW() WHERE id = $2',
+      [noteText, noteId]
+    );
 
-    const [updated] = await pool.query(
-      `SELECT dn.id, dn.appointment_id AS appointmentId, dn.doctor_id AS doctorId,
-              dn.note, dn.created_at AS createdAt, dn.updated_at AS updatedAt,
-              u.name AS doctorName
+    const { rows: updated } = await pool.query(
+      `SELECT dn.id, dn.appointment_id AS "appointmentId", dn.doctor_id AS "doctorId",
+              dn.note, dn.created_at AS "createdAt", dn.updated_at AS "updatedAt",
+              u.name AS "doctorName"
        FROM doctor_notes dn
        INNER JOIN users u ON u.id = dn.doctor_id
-       WHERE dn.id = ?`,
+       WHERE dn.id = $1`,
       [noteId]
     );
 
@@ -153,11 +156,11 @@ async function deleteDoctorNote(req, res, next) {
       return next(new AppError('Invalid note ID.', 400));
     }
 
-    const [rows] = await pool.query(
-      `SELECT dn.*, a.status AS appointmentStatus
+    const { rows } = await pool.query(
+      `SELECT dn.*, a.status AS "appointmentStatus"
        FROM doctor_notes dn
        INNER JOIN appointments a ON a.id = dn.appointment_id
-       WHERE dn.id = ?`,
+       WHERE dn.id = $1`,
       [noteId]
     );
 
@@ -171,18 +174,18 @@ async function deleteDoctorNote(req, res, next) {
     }
 
     if (note.appointmentStatus === 'COMPLETED') {
-      const [countRows] = await pool.query(
-        'SELECT COUNT(*) AS count FROM doctor_notes WHERE appointment_id = ?',
+      const { rows: countRows } = await pool.query(
+        'SELECT COUNT(*)::int AS count FROM doctor_notes WHERE appointment_id = $1',
         [note.appointment_id]
       );
-      if (countRows[0].count <= 1) {
+      if (Number(countRows[0].count) <= 1) {
         return next(
           new AppError('Cannot delete the only note on a COMPLETED appointment.', 400)
         );
       }
     }
 
-    await pool.query('DELETE FROM doctor_notes WHERE id = ?', [noteId]);
+    await pool.query('DELETE FROM doctor_notes WHERE id = $1', [noteId]);
     return res.json({ success: true, message: 'Doctor note deleted.' });
   } catch (err) {
     return next(err);

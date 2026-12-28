@@ -8,14 +8,14 @@ const {
 const VALID_STATUSES = new Set(['REQUESTED', 'ACCEPTED', 'REJECTED', 'COMPLETED']);
 
 /**
- * Formats an ISO/date input into MySQL DATETIME string (YYYY-MM-DD HH:MM:SS).
+ * Validates and normalizes an input date to an ISO timestamp string.
  */
-function toMySqlDateTime(input) {
+function toIsoTimestamp(input) {
   const date = new Date(input);
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  return date.toISOString().slice(0, 19).replace('T', ' ');
+  return date.toISOString();
 }
 
 /**
@@ -31,7 +31,7 @@ async function createAppointment(req, res, next) {
       return next(new AppError('Valid doctorId is required.', 400));
     }
 
-    const formattedDate = toMySqlDateTime(appointmentDate);
+    const formattedDate = toIsoTimestamp(appointmentDate);
     if (!formattedDate) {
       return next(new AppError('Valid appointmentDate is required.', 400));
     }
@@ -42,11 +42,11 @@ async function createAppointment(req, res, next) {
     const cleanReason = String(reason).trim().slice(0, 500);
 
     // Ensure the target user exists and is a DOCTOR
-    const [doctors] = await pool.query(
+    const { rows: doctors } = await pool.query(
       `SELECT u.id, u.name, u.email, d.specialization
        FROM users u
        INNER JOIN doctor_profiles d ON d.user_id = u.id
-       WHERE u.id = ? AND u.role = 'DOCTOR'`,
+       WHERE u.id = $1 AND u.role = 'DOCTOR'`,
       [parsedDoctorId]
     );
 
@@ -55,26 +55,27 @@ async function createAppointment(req, res, next) {
     }
     const doctor = doctors[0];
 
-    const [result] = await pool.query(
+    const inserted = await pool.query(
       `INSERT INTO appointments (patient_id, doctor_id, appointment_date, reason, status)
-       VALUES (?, ?, ?, ?, 'REQUESTED')`,
+       VALUES ($1, $2, $3, $4, 'REQUESTED')
+       RETURNING id`,
       [req.user.id, parsedDoctorId, formattedDate, cleanReason]
     );
 
-    const [rows] = await pool.query(
-      `SELECT a.id, a.patient_id AS patientId, a.doctor_id AS doctorId,
-              a.appointment_date AS appointmentDate, a.reason, a.status,
-              a.created_at AS createdAt, a.updated_at AS updatedAt,
-              p.name AS patientName, p.email AS patientEmail,
-              doc.name AS doctorName, doc.email AS doctorEmail,
-              dp.specialization AS doctorSpecialization,
-              0 AS noteCount
+    const { rows } = await pool.query(
+      `SELECT a.id, a.patient_id AS "patientId", a.doctor_id AS "doctorId",
+              a.appointment_date AS "appointmentDate", a.reason, a.status,
+              a.created_at AS "createdAt", a.updated_at AS "updatedAt",
+              p.name AS "patientName", p.email AS "patientEmail",
+              doc.name AS "doctorName", doc.email AS "doctorEmail",
+              dp.specialization AS "doctorSpecialization",
+              0::int AS "noteCount"
        FROM appointments a
        INNER JOIN users p ON p.id = a.patient_id
        INNER JOIN users doc ON doc.id = a.doctor_id
        LEFT JOIN doctor_profiles dp ON dp.user_id = doc.id
-       WHERE a.id = ?`,
-      [result.insertId]
+       WHERE a.id = $1`,
+      [inserted.rows[0].id]
     );
 
     // Send email notification safely; failures do not affect appointment creation
@@ -111,23 +112,23 @@ async function listAppointments(req, res, next) {
     const params = [req.user.id];
 
     let query = `
-      SELECT a.id, a.patient_id AS patientId, a.doctor_id AS doctorId,
-             a.appointment_date AS appointmentDate, a.reason, a.status,
-             a.created_at AS createdAt, a.updated_at AS updatedAt,
-             p.name AS patientName, p.email AS patientEmail,
-             doc.name AS doctorName, doc.email AS doctorEmail,
-             dp.specialization AS doctorSpecialization,
-             COUNT(dn.id) AS noteCount
+      SELECT a.id, a.patient_id AS "patientId", a.doctor_id AS "doctorId",
+             a.appointment_date AS "appointmentDate", a.reason, a.status,
+             a.created_at AS "createdAt", a.updated_at AS "updatedAt",
+             p.name AS "patientName", p.email AS "patientEmail",
+             doc.name AS "doctorName", doc.email AS "doctorEmail",
+             dp.specialization AS "doctorSpecialization",
+             COUNT(dn.id)::int AS "noteCount"
       FROM appointments a
       INNER JOIN users p ON p.id = a.patient_id
       INNER JOIN users doc ON doc.id = a.doctor_id
       LEFT JOIN doctor_profiles dp ON dp.user_id = doc.id
       LEFT JOIN doctor_notes dn ON dn.appointment_id = a.id
-      WHERE ${ownerColumn} = ?
+      WHERE ${ownerColumn} = $1
     `;
 
     if (statusFilter) {
-      query += ' AND a.status = ?';
+      query += ' AND a.status = $2';
       params.push(statusFilter);
     }
 
@@ -136,7 +137,7 @@ async function listAppointments(req, res, next) {
       ORDER BY a.appointment_date DESC, a.created_at DESC
     `;
 
-    const [appointments] = await pool.query(query, params);
+    const { rows: appointments } = await pool.query(query, params);
     return res.json({ success: true, appointments });
   } catch (err) {
     return next(err);
@@ -161,13 +162,13 @@ async function updateAppointmentStatus(req, res, next) {
       return next(new AppError('Status must be ACCEPTED, REJECTED, or COMPLETED.', 400));
     }
 
-    const [rows] = await pool.query(
-      `SELECT a.*, p.name AS patientName, p.email AS patientEmail,
-              doc.name AS doctorName, doc.email AS doctorEmail
+    const { rows } = await pool.query(
+      `SELECT a.*, p.name AS "patientName", p.email AS "patientEmail",
+              doc.name AS "doctorName", doc.email AS "doctorEmail"
        FROM appointments a
        INNER JOIN users p ON p.id = a.patient_id
        INNER JOIN users doc ON doc.id = a.doctor_id
-       WHERE a.id = ?`,
+       WHERE a.id = $1`,
       [appointmentId]
     );
 
@@ -193,11 +194,11 @@ async function updateAppointmentStatus(req, res, next) {
       }
 
       // Enforce business rule: doctor notes are required before marking COMPLETED
-      const [noteCountRows] = await pool.query(
-        'SELECT COUNT(*) AS count FROM doctor_notes WHERE appointment_id = ?',
+      const { rows: noteCountRows } = await pool.query(
+        'SELECT COUNT(*)::int AS count FROM doctor_notes WHERE appointment_id = $1',
         [appointmentId]
       );
-      if (noteCountRows[0].count === 0) {
+      if (Number(noteCountRows[0].count) === 0) {
         return next(
           new AppError('An appointment can only be marked COMPLETED once you have added doctor notes.', 400)
         );
@@ -208,7 +209,10 @@ async function updateAppointmentStatus(req, res, next) {
       );
     }
 
-    await pool.query('UPDATE appointments SET status = ? WHERE id = ?', [nextStatus, appointmentId]);
+    await pool.query(
+      'UPDATE appointments SET status = $1, updated_at = NOW() WHERE id = $2',
+      [nextStatus, appointmentId]
+    );
 
     // Email failures must never undo a successful appointment status update
     if (nextStatus === 'ACCEPTED' || nextStatus === 'REJECTED') {
@@ -221,19 +225,19 @@ async function updateAppointmentStatus(req, res, next) {
       });
     }
 
-    const [updatedRows] = await pool.query(
-      `SELECT a.id, a.patient_id AS patientId, a.doctor_id AS doctorId,
-              a.appointment_date AS appointmentDate, a.reason, a.status,
-              a.created_at AS createdAt, a.updated_at AS updatedAt,
-              p.name AS patientName, p.email AS patientEmail,
-              doc.name AS doctorName, doc.email AS doctorEmail,
-              dp.specialization AS doctorSpecialization,
-              (SELECT COUNT(*) FROM doctor_notes dn WHERE dn.appointment_id = a.id) AS noteCount
+    const { rows: updatedRows } = await pool.query(
+      `SELECT a.id, a.patient_id AS "patientId", a.doctor_id AS "doctorId",
+              a.appointment_date AS "appointmentDate", a.reason, a.status,
+              a.created_at AS "createdAt", a.updated_at AS "updatedAt",
+              p.name AS "patientName", p.email AS "patientEmail",
+              doc.name AS "doctorName", doc.email AS "doctorEmail",
+              dp.specialization AS "doctorSpecialization",
+              (SELECT COUNT(*)::int FROM doctor_notes dn WHERE dn.appointment_id = a.id) AS "noteCount"
        FROM appointments a
        INNER JOIN users p ON p.id = a.patient_id
        INNER JOIN users doc ON doc.id = a.doctor_id
        LEFT JOIN doctor_profiles dp ON dp.user_id = doc.id
-       WHERE a.id = ?`,
+       WHERE a.id = $1`,
       [appointmentId]
     );
 
