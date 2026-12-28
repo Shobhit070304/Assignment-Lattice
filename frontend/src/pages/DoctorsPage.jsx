@@ -1,13 +1,12 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarPlus, MessageSquareText, Search, Stethoscope } from 'lucide-react';
+import { CalendarPlus, Search, Stethoscope } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import { Card, CardHeader } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Input, Select, Textarea } from '../components/ui/Input';
-import { Modal } from '../components/ui/Modal';
 
 function getMinDateTimeLocal() {
   const now = new Date(Date.now() + 5 * 60_000);
@@ -31,10 +30,6 @@ export function DoctorsPage({ notify }) {
   const [errors, setErrors] = useState({});
   const [booking, setBooking] = useState(false);
 
-  // Old/existing appointments (for logged-in patients)
-  const [appointments, setAppointments] = useState([]);
-  const [notesModal, setNotesModal] = useState({ open: false, appointment: null, notes: [] });
-
   async function fetchDoctors(query = '') {
     setSearching(true);
     try {
@@ -51,20 +46,9 @@ export function DoctorsPage({ notify }) {
     }
   }
 
-  async function fetchMyAppointments() {
-    if (!user || user.role !== 'PATIENT') return;
-    try {
-      const res = await api.listAppointments();
-      setAppointments(res.appointments || []);
-    } catch {
-      // Non-fatal
-    }
-  }
-
   useEffect(() => {
     fetchDoctors('');
-    fetchMyAppointments();
-  }, [user?.id, user?.role]);
+  }, []);
 
   function handleSearch(e) {
     e.preventDefault();
@@ -116,21 +100,11 @@ export function DoctorsPage({ notify }) {
       setReason('');
       setAppointmentDate('');
       setErrors({});
-      notify('Appointment requested! Doctor notified via email.');
-      await fetchMyAppointments();
+      notify('Appointment requested! View it anytime on your Dashboard.');
     } catch (err) {
       notify(err.message, 'error');
     } finally {
       setBooking(false);
-    }
-  }
-
-  async function openNotesModal(appt) {
-    try {
-      const res = await api.getAppointmentNotes(appt.id);
-      setNotesModal({ open: true, appointment: appt, notes: res.notes || [] });
-    } catch (err) {
-      notify(err.message, 'error');
     }
   }
 
@@ -143,7 +117,7 @@ export function DoctorsPage({ notify }) {
             Book a Consultation
           </p>
           <h1 className="font-display text-3xl font-extrabold text-[#1A1A1A] mt-1">
-            Doctors &amp; Appointments
+            Doctors &amp; Booking
           </h1>
           <p className="text-sm text-[#4A4A4A] mt-1">
             Request an appointment above, or pick a specialist from the directory below.
@@ -238,7 +212,7 @@ export function DoctorsPage({ notify }) {
         </Card>
       </section>
 
-      {/* BOTTOM 1: Doctors Listing */}
+      {/* BOTTOM: Doctors Directory */}
       <section>
         <Card className="p-6 sm:p-8">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -313,88 +287,6 @@ export function DoctorsPage({ notify }) {
           )}
         </Card>
       </section>
-
-      {/* BOTTOM 2: Past & Existing Appointments (Patients) */}
-      {user?.role === 'PATIENT' && (
-        <section>
-          <Card className="p-6 sm:p-8">
-            <CardHeader
-              title="Your Appointments"
-              subtitle="Recent and past appointment requests with consultation notes."
-            />
-
-            {appointments.length === 0 ? (
-              <p className="text-sm text-[#4A4A4A]">
-                You have not requested any appointments yet.
-              </p>
-            ) : (
-              <div className="divide-y divide-[#1A1A1A]/10">
-                {appointments.map((appt) => (
-                  <div
-                    key={appt.id}
-                    className="py-4 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-display font-bold text-base text-[#1A1A1A]">
-                          {appt.doctorName}
-                        </span>
-                        <span className="text-xs font-bold text-[#0D9488]">
-                          · {appt.doctorSpecialization}
-                        </span>
-                        <Badge tone={appt.status}>{appt.status}</Badge>
-                      </div>
-                      <p className="text-xs font-semibold text-[#4A4A4A]">
-                        {new Date(appt.appointmentDate).toLocaleString()}
-                      </p>
-                      <p className="text-sm text-[#1A1A1A]">{appt.reason}</p>
-                    </div>
-
-                    <Button
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => openNotesModal(appt)}
-                      className="shrink-0"
-                    >
-                      <MessageSquareText className="w-4 h-4" /> Notes ({appt.noteCount || 0})
-                    </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </Card>
-        </section>
-      )}
-
-      {/* Read-only Doctor Notes Modal */}
-      <Modal
-        open={notesModal.open}
-        onClose={() => setNotesModal({ open: false, appointment: null, notes: [] })}
-        title="Consultation Notes"
-        subtitle={
-          notesModal.appointment
-            ? `${notesModal.appointment.doctorName} · ${notesModal.appointment.status}`
-            : ''
-        }
-      >
-        {notesModal.notes.length === 0 ? (
-          <p className="text-sm text-[#4A4A4A]">
-            No consultation notes have been added for this appointment yet.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {notesModal.notes.map((n) => (
-              <div key={n.id} className="p-4 bg-white border border-[#1A1A1A]/20 rounded-2xl">
-                <div className="flex items-center justify-between text-xs font-bold text-[#4A4A4A] mb-1.5">
-                  <span>{n.doctorName}</span>
-                  <span>{new Date(n.createdAt).toLocaleString()}</span>
-                </div>
-                <p className="text-sm text-[#1A1A1A] whitespace-pre-wrap">{n.note}</p>
-              </div>
-            ))}
-          </div>
-        )}
-      </Modal>
     </div>
   );
 }
