@@ -1,7 +1,6 @@
-const path = require('path');
 const bcrypt = require('bcryptjs');
 const mysql = require('mysql2/promise');
-require('dotenv').config({ path: path.resolve(__dirname, '../.env') });
+const config = require('../src/config/env');
 
 const DEMO_DOCTORS = [
   {
@@ -27,14 +26,17 @@ const DEMO_PASSWORD = process.env.SEED_DOCTOR_PASSWORD || 'Doctor@123';
  * Seeds 3 dummy doctor accounts idempotently (safe to run multiple times).
  */
 async function seedDoctors() {
+  console.log(
+    `[${new Date().toISOString()}] Seeding demo doctors into ${config.db.host}:${config.db.port}/${config.db.database}...`
+  );
   const connection = await mysql.createConnection({
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'clinic_management',
-    allowPublicKeyRetrieval: process.env.DB_ALLOW_PUBLIC_KEY_RETRIEVAL !== 'false',
-    ...(process.env.DB_SSL === 'true' ? { ssl: { rejectUnauthorized: false } } : {}),
+    host: config.db.host,
+    port: config.db.port,
+    user: config.db.user,
+    password: config.db.password,
+    database: config.db.database,
+    allowPublicKeyRetrieval: config.db.allowPublicKeyRetrieval,
+    ...(config.db.ssl ? { ssl: config.db.ssl } : {}),
   });
 
   try {
