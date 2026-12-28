@@ -5,7 +5,7 @@ require('dotenv').config({ path: path.resolve(__dirname, '../../.env') });
  * Builds PostgreSQL connection config from DATABASE_URL (e.g. Neon) or discrete env vars.
  */
 function parseDbConfig() {
-  const connectionString = process.env.DATABASE_URL || process.env.DB_URL || '';
+  const connectionString = (process.env.DATABASE_URL || process.env.DB_URL || '').trim();
   if (connectionString) {
     const parsed = new URL(connectionString);
     const isLocal = ['localhost', '127.0.0.1'].includes(parsed.hostname);

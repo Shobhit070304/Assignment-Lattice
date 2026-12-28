@@ -23,10 +23,28 @@ const app = express();
 app.set('trust proxy', 1);
 
 // Security & CORS middleware
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+const allowedOrigins = config.clientUrl
+  .split(',')
+  .map((s) => s.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
 app.use(
   cors({
-    origin: config.clientUrl === '*' ? true : config.clientUrl.split(',').map((s) => s.trim()),
+    origin: (origin, callback) => {
+      if (!origin || config.clientUrl.trim() === '*') {
+        return callback(null, true);
+      }
+      const normalized = origin.replace(/\/+$/, '');
+      if (allowedOrigins.includes(normalized)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   })
 );

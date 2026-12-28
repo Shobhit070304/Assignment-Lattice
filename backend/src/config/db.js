@@ -14,6 +14,13 @@ const pool = new Pool({
       }),
   ssl: config.db.ssl,
   max: 10,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
+});
+
+// Prevent unhandled 'error' events when Neon closes idle serverless connections
+pool.on('error', (err) => {
+  console.error('[PostgreSQL pool error]', err.message);
 });
 
 module.exports = pool;
